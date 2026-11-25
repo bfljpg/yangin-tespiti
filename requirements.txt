@@ -1,0 +1,13 @@
+# Temel bağımlılıklar (CPU ile çalışır)
+ultralytics>=8.2.0
+opencv-python>=4.8
+numpy
+
+# --- NVIDIA GPU (opsiyonel) ---
+# PyPI'deki torch Windows'ta CPU sürümüdür. CUDA için önce şunu kurun
+# (CUDA sürümünü kendi sürücünüze göre seçin, bkz. https://pytorch.org):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+
+# --- AMD / Intel GPU, DirectML (opsiyonel, CIHAZ="dml") ---
+# onnxruntime ile birlikte KURMAYIN, sadece biri olmalı:
+#   pip install onnx onnxruntime-directml

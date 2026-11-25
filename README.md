@@ -1,0 +1,132 @@
+# Yangında Mahsur Kalan Canlı Tespiti – Yer Prototipi
+
+TÜBİTAK 2209-A projesi. Logitech C922 Pro (RGB webcam) + YOLOv10n ile canlı tespiti,
+ardışık kare tabanlı karar mantığı (BEKLE → HAZIR → operatör onayı → ATIŞ) ve ölçüm kaydı.
+İHA ve termal kamera yoktur; ATIŞ komutu donanıma gitmez (yer tutucu fonksiyon).
+
+Rapora yalnızca bu scriptlerle gerçekten ölçülüp `runs/` altına yazılan sayılar girer.
+
+## Klasör yapısı
+
+```
+src/config.py      tüm parametreler (eşik, ardışık kare, kamera, cihaz, hedef sınıflar)
+src/detect.py      canlı tespit + karar + log
+src/eval.py        etiketli test setinden başarı oranı
+src/dedektor.py    model yükleme / cihaz seçimi (iki script de bunu kullanır)
+models/            yolov10n.pt buraya elle konur (git'e girmez)
+data/test_seti/    test görüntüleri
+data/etiketler/    YOLO formatlı etiketler
+runs/              her koşunun çıktıları (git'e girmez)
+```
+
+## 1. Kurulum (Windows, PowerShell)
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+- **NVIDIA GPU:** PyPI'deki torch CPU sürümüdür. CUDA için `requirements.txt` içindeki
+  `--index-url` satırıyla torch'u yeniden kurun. Kontrol:
+  `python -c "import torch; print(torch.cuda.is_available())"`
+- **AMD GPU (opsiyonel):** `pip install onnx onnxruntime-directml`, sonra
+  `config.py` içinde `CIHAZ = "dml"` (veya `--cihaz dml`). İlk çalıştırmada
+  `models/yolov10n.onnx` üretilir. DirectML yoksa program CPU'ya düşer ve bunu yazar.
+- `yolov10n.pt` dosyasını `models/` klasörüne kopyalayın. Scriptler ağırlık indirmez.
+
+Program açılışta hangi arka ucun ve cihazın kullanıldığını yazar
+(`[BİLGİ] Cihaz : CUDA (...)` / `CPU` / `DirectML (GPU)`); bu bilgi
+`runs/<zaman>/ayarlar.json` içine de kaydedilir.
+
+## 2. Kamera indeksini bulma
+
+```powershell
+python src/detect.py --kamera-listele
+```
+
+Görüntü veren indeksler listelenir (dizüstü bilgisayarda dahili kamera genelde 0,
+C922 genelde 1). Doğru indeksi `config.py` → `KAMERA_INDEKSI` içine yazın ya da
+her seferinde `--kamera 1` verin. Açılışta kameranın **gerçekte** verdiği çözünürlük
+yazdırılır; 1280x720 istenip başka değer geliyorsa sürücü desteklemiyordur.
+C922'de 720p/30 FPS için `KAMERA_MJPG = True` kalmalıdır.
+
+Kamera açılmazsa program nedenini ve ne yapılacağını yazar (başka program kamerayı
+kullanıyor olabilir: Teams, Zoom, Windows Kamera).
+
+## 3. Kamerasız deneme
+
+```powershell
+python src/detect.py --test-mode                       # sentetik kareler, 300 kare
+python src/detect.py --test-mode --video ornek.mp4     # video dosyasından
+```
+
+Sentetik karelerde canlı yoktur, tespit beklenmez; sadece hattın çalıştığını ve
+süreleri gösterir. Bu koşular `ayarlar.json` içinde `"kaynak": "sentetik"` / `"video:..."`
+olarak işaretlenir; rapordaki canlı kamera ölçümleriyle karıştırmayın.
+
+## 4. Canlı ölçüm alma (detect.py)
+
+```powershell
+python src/detect.py --kamera 1
+python src/detect.py --kamera 1 --kaydet    # video kaydı da al
+```
+
+Ekranda kutular, sınıf, güven, FPS ve durum (BEKLE / HAZIR / ATIS) görünür.
+
+- Hedef sınıf `GUVEN_ESIGI` değerini `ARDISIK_KARE` ardışık karede aşarsa → **HAZIR**
+- HAZIR iken **`a`** → **ATIŞ** (log + ekran mesajı; `atis_komutu_gonder()` yer tutucu)
+- HAZIR değilken `a` → reddedilir ve `ATIS_REDDEDILDI` olarak kaydedilir
+- **`q`** veya ESC → çıkış
+
+Çıktılar `runs/<YYYYMMDD_HHMMSS>/` altında:
+
+| Dosya | İçerik |
+|---|---|
+| `log.csv` | `kare_no, zaman_s, sinif, guven, cikarim_ms, toplam_kare_ms, fps, durum` — her karede her hedef tespiti bir satır; tespit yoksa sınıf/güven boş tek satır |
+| `events.csv` | `HEDEF_GORULDU`, `HAZIR`, `ATIS`, `ATIS_REDDEDILDI`, `HAZIR_IPTAL`, `HEDEF_KAYBOLDU`; `seriden_gecen_s` sütunu olayın, hedefin ilk görüldüğü andan (ardışık serinin başı) itibaren süresidir |
+| `ayarlar.json` | koşudaki tüm parametreler, cihaz, sürümler |
+| `ozet.txt` | kare sayısı, ortalama FPS, çıkarım ve kare sürelerinin ortalama/medyanı |
+| `kayit.mp4` | `--kaydet` veya `VIDEO_KAYDET=True` ise |
+
+Tanımlar:
+- `cikarim_ms`: modelin bir kare için ön işleme + çıkarım + son işleme süresi (duvar saati).
+- `toplam_kare_ms`: kare okuma + çıkarım + karar + çizim + ekrana basma. Kamera
+  30 FPS verdiği için bu değer ~33 ms altına inmez; `fps = 1000 / toplam_kare_ms`.
+- **Karar gecikmesi**: `events.csv` içinde `ATIS` satırının `seriden_gecen_s` değeri
+  (ilk görülme → ATIŞ komutu; operatör tepki süresini içerir).
+  Sistem kısmı: `HAZIR` satırının `seriden_gecen_s` değeri (ilk görülme → HAZIR).
+- Isınma çıkarımları (ilk 3) ölçüme dahil değildir, sadece ekrana yazılır.
+
+Önerilen ölçüm protokolü: her koşul (mesafe × ışık) için ayrı koşu alın ve
+`runs/` klasör adını bir deftere koşul ile birlikte not edin.
+
+## 5. Test setiyle başarı oranı (eval.py)
+
+1. Görüntüleri `data/test_seti/` altına koşul önekli adlarla koyun:
+   `2m_gunisigi_001.jpg`, `5m_los_003.jpg` ... (koşul = son `_` öncesi kısım;
+   dosya adlarında Türkçe karakter kullanmamak daha güvenlidir).
+2. Etiketleri `data/etiketler/` altına aynı adla `.txt` olarak koyun (YOLO formatı:
+   `sinif cx cy w h`, 0–1 normalize). LabelImg / Roboflow YOLO dışa aktarımı uygundur.
+   - Sınıf sırası: `data/etiketler/classes.txt` varsa o, yoksa `config.ETIKET_SINIF_ADLARI`
+     (`person, cat, dog, horse, cow, sheep, bird`).
+   - **Canlı olmayan görüntü için boş `.txt` koyun** → yanlış alarm ölçümüne girer.
+   - `.txt` dosyası olmayan görüntü değerlendirmeye alınmaz.
+3. Çalıştırın:
+
+```powershell
+python src/eval.py
+```
+
+Etiket yoksa "Etiket yok" yazar ve hata vermeden çıkar. Çıktılar `runs/eval_<zaman>/`:
+`goruntu_sonuclari.csv`, `ozet.csv`, `ozet.txt`, `ayarlar.json`.
+
+Özetteki sütunlar:
+- `dogru_tespit_orani` = doğru tespit / gerçek canlı sayısı (IoU ≥ `IOU_ESIGI`, güven ≥ `GUVEN_ESIGI`)
+- `kesinlik` = doğru tespit / tüm tahminler
+- `yanlis_alarm` = hiçbir etiketle eşleşmeyen tahmin sayısı
+- `alarmli_bos_goruntu` = canlı olmayan görüntülerden en az bir alarm verenlerin sayısı
+- `ort_cikarim_ms`, `medyan_cikarim_ms`
+
+`SINIF_SIKI_ESLESME = False` yapılırsa sınıf karışıklığı (ör. kedi→köpek) hata sayılmaz;
+kurtarma açısından "canlı var" demek yeterliyse bu ayarla da ölçüp ikisini ayrı raporlayın.
