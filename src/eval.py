@@ -100,7 +100,17 @@ def oran(pay, payda):
 def main():
     ap = argparse.ArgumentParser(description="Test setinden başarı oranı")
     ap.add_argument("--cihaz", choices=["auto", "cuda", "cpu", "dml"], default=None)
+    ap.add_argument("--test-seti", help="görüntü klasörü (varsayılan config.TEST_SETI_KLASORU)")
+    ap.add_argument("--etiketler", help="etiket klasörü (varsayılan config.ETIKET_KLASORU)")
+    ap.add_argument("--ad", default="", help="çıktı klasör adına eklenecek kısa isim (örn. acik)")
     args = ap.parse_args()
+
+    # Klasörler komut satırından verildiyse config'i bu koşu için ez (ayarlar.json'a da yansır)
+    from pathlib import Path
+    if args.test_seti:
+        config.TEST_SETI_KLASORU = Path(args.test_seti).resolve()
+    if args.etiketler:
+        config.ETIKET_KLASORU = Path(args.etiketler).resolve()
 
     # --- Girdileri kontrol et (model yüklemeden önce; boşsa hata vermeden çık)
     if not config.TEST_SETI_KLASORU.exists():
@@ -133,7 +143,7 @@ def main():
     hedefler = set(config.HEDEF_SINIFLAR)
 
     zaman = datetime.now().strftime("%Y%m%d_%H%M%S")
-    kosu = config.RUNS_KLASORU / f"eval_{zaman}"
+    kosu = config.RUNS_KLASORU / (f"eval_{zaman}_{args.ad}" if args.ad else f"eval_{zaman}")
     kosu.mkdir(parents=True, exist_ok=True)
 
     satirlar = []

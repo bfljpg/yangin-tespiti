@@ -137,7 +137,48 @@ Etiket yoksa "Etiket yok" yazar ve hata vermeden çıkar. Çıktılar `runs/eval
 - `alarmli_bos_goruntu` = canlı olmayan görüntülerden en az bir alarm verenlerin sayısı
 - `ort_cikarim_ms`, `medyan_cikarim_ms`
 
-## 6. İnce ayar eğitimi (train.py, opsiyonel)
+## 6. Açık veri setleriyle değerlendirme (veri_hazirla.py)
+
+Setlerin kaynakları ve lisansları: [docs/veri_setleri.md](docs/veri_setleri.md).
+Orijinal arşivler `data/ham/<set>/`, dönüştürülmüş test seti `data/acik/` altına yazılır
+(ikisi de git'e girmez). Her dosyanın orijinali `data/acik/kaynak.csv` içindedir.
+Seçim tohumludur (`--tohum 0`); aynı komut aynı görüntüleri seçer.
+
+**ExDark (gece) ve RTTS (pus)** — arşivler `data/ham/exdark/` ve `data/ham/rtts/` altında:
+
+```powershell
+python src/veri_hazirla.py exdark rtts
+```
+
+**D-Fire (yanlış alarm)** — OneDrive otomatik indirmeye izin vermiyor:
+1. https://github.com/gaiasd/DFireDataset sayfasındaki "D-Fire dataset (only images and labels)"
+   bağlantısından zip'i tarayıcıyla indirip `data/ham/dfire/` altına koyun.
+2. `python src/veri_hazirla.py dfire` → 500 görüntü `data/acik/dfire_kontrol/` klasörüne gelir.
+3. Klasörü Explorer'da büyük simgelerle açın, **insan veya hayvan görünen görüntüleri silin**
+   (D-Fire'da canlı etiketi yok; bu adım atlanırsa yanlış alarm sayısı yanlış çıkar).
+4. `python src/veri_hazirla.py dfire-onayla` → kalanlar boş etiketle test setine eklenir.
+
+**ForestPersons (orman)** — erişim sözleşmeli:
+1. https://huggingface.co/datasets/etri/ForestPersons sayfasında sözleşmeyi kendiniz kabul edin.
+2. `pip install huggingface_hub`, ardından `hf auth login` (token'ı siz girersiniz).
+3. `python src/veri_hazirla.py forestpersons-indir` → sadece etiketler + 500 test görüntüsü iner.
+
+Ölçüm:
+
+```powershell
+python src/eval.py --test-seti data/acik/test_seti --etiketler data/acik/etiketler --ad acik
+```
+
+Koşullar dosya adından gelir: `exdark_<ışık tipi>`, `rtts_pus`, `dfire_<duman|ates|yok>`,
+`forestpersons_gorunurluk<20|40|70|100>`.
+Bilinen etiket kusuru: RTTS'de araç içindeki insanlar çoğunlukla etiketsizdir; model onları
+bulursa yanlış alarm sayılır.
+
+`--egitim` bayrağı, test için seçilmeyen görüntülerden `data/egitim/` altına eğitim seti yazar
+(ExDark'ta yazarların train/val bölümü). Bu setlerde horse/cow/sheep/bird örneği yoktur;
+yalnız bunlarla ince ayar o sınıfları unutturabilir.
+
+## 7. İnce ayar eğitimi (train.py, opsiyonel)
 
 Hazır COCO modeli hedef sınıfları zaten tanır; önce onunla ölçüm alın. Belirli
 koşullarda (duman, loş ışık, uzak mesafe) başarı düşük kalırsa kendi verinizle ince ayar yapın:
