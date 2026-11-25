@@ -4,7 +4,13 @@ Tüm parametreler tek yerde. detect.py ve eval.py buradan okur.
 Bir ölçüm koşusunda kullanılan değerler runs/<zaman>/ayarlar.json içine de yazılır,
 böylece rapordaki her sayının hangi ayarla alındığı sonradan görülebilir.
 """
+import os
 from pathlib import Path
+
+# Ultralytics'in eksik paketleri kendi kendine pip ile kurmasını kapat: ONNX dışa
+# aktarımında normal 'onnxruntime' kurup onnxruntime-directml'i bozuyor (ölçüldü).
+# Her script config'i ultralytics'ten önce içe aktardığı için burada ayarlanır.
+os.environ.setdefault("YOLO_AUTOINSTALL", "False")
 
 # ---------------------------------------------------------------- Klasörler
 KOK = Path(__file__).resolve().parent.parent      # proje kök klasörü
@@ -55,3 +61,14 @@ SINIF_SIKI_ESLESME = True   # True: sınıf da aynı olmalı; False: herhangi he
 # data/etiketler/classes.txt varsa (LabelImg yazar) oradaki sıra kullanılır, yoksa bu liste.
 ETIKET_SINIF_ADLARI = ["person", "cat", "dog", "horse", "cow", "sheep", "bird"]
 GORUNTU_UZANTILARI = (".jpg", ".jpeg", ".png", ".bmp")
+
+# ---------------------------------------------------------------- Eğitim (train.py)
+# Yapı: data/egitim/images/{train,val}/*.jpg ve data/egitim/labels/{train,val}/*.txt
+# Sınıf numaraları ETIKET_SINIF_ADLARI sırasıyla (veya data/egitim/classes.txt).
+EGITIM_KLASORU = KOK / "data" / "egitim"
+EGITIM_TABAN_MODEL = "yolov10n.pt"       # models/ altından; COCO ağırlıklarından ince ayar
+EGITIM_CIKTI_MODEL = "yolov10n_ince.pt"  # en iyi ağırlık models/ altına bu adla kopyalanır
+EPOK = 50
+BATCH = 8
+SABIR = 15                # val iyileşmezse bu kadar epok sonra dur
+EGITIM_WORKERS = 2        # Windows'ta düşük tutun

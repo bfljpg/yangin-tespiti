@@ -98,9 +98,10 @@ class Dedektor:
             self.cihaz_aciklama += " FP16"
 
     def _torch_infer(self, kare):
+        ek = {"half": True} if self.yarim else {}   # yeni sürümlerde 'half' uyarı basıyor
         sonuc = self.model.predict(
             kare, imgsz=config.GORUNTU_BOYUTU, conf=self.min_guven,
-            classes=self.hedef_idler, device=self.cihaz, half=self.yarim, verbose=False,
+            classes=self.hedef_idler, device=self.cihaz, verbose=False, **ek,
         )[0]
         kutular = sonuc.boxes
         # .cpu() GPU'yu senkronlar; böylece ölçülen süre gerçek süredir
@@ -147,14 +148,37 @@ class Dedektor:
         blob = tuval[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255.0
         return np.ascontiguousarray(blob), r, dx, dy
 
+    def _klasik_coz(self, p, nms_iou=0.45):
+        """(4+sınıf, N) çıktısını sınıf bazlı NMS ile (M, 6) x1,y1,x2,y2,güven,sınıf yapar."""
+        import cv2
+        p = p.T
+        skor = p[:, 4:]
+        sinif = skor.argmax(1)
+        guven = skor[np.arange(len(p)), sinif]
+        m = (guven >= self.min_guven) & np.isin(sinif, self.hedef_idler)
+        p, sinif, guven = p[m], sinif[m], guven[m]
+        if len(p) == 0:
+            return np.zeros((0, 6), dtype=np.float32)
+        cx, cy, w, h = p[:, 0], p[:, 1], p[:, 2], p[:, 3]
+        xywh = np.stack([cx - w / 2, cy - h / 2, w, h], 1)
+        secilen = cv2.dnn.NMSBoxesBatched(xywh.tolist(), guven.tolist(), sinif.tolist(),
+                                          self.min_guven, nms_iou)
+        secilen = np.array(secilen, dtype=int).reshape(-1)
+        x1, y1 = xywh[secilen, 0], xywh[secilen, 1]
+        return np.stack([x1, y1, x1 + xywh[secilen, 2], y1 + xywh[secilen, 3],
+                         guven[secilen], sinif[secilen]], 1).astype(np.float32)
+
     def _dml_infer(self, kare):
         blob, r, dx, dy = self._letterbox(kare)
         cikti = self.oturum.run(None, {self.giris_adi: blob})[0]
-        # YOLOv10 uçtan uca çıktı: (1, 300, 6) = x1, y1, x2, y2, güven, sınıf (NMS yok)
-        if cikti.ndim != 3 or cikti.shape[2] != 6:
-            raise RuntimeError(
-                f"Beklenmeyen ONNX çıktı biçimi {cikti.shape}; YOLOv10 (1, N, 6) bekleniyor.")
-        d = cikti[0]
+        if cikti.ndim == 3 and cikti.shape[2] == 6:
+            # Uçtan uca çıktı: (1, 300, 6) = x1, y1, x2, y2, güven, sınıf (NMS gerekmez)
+            d = cikti[0]
+        elif cikti.ndim == 3 and cikti.shape[1] < cikti.shape[2]:
+            # Klasik çıktı: (1, 4+sınıf, N) = cx, cy, w, h, sınıf skorları -> NMS gerekir
+            d = self._klasik_coz(cikti[0])
+        else:
+            raise RuntimeError(f"Beklenmeyen ONNX çıktı biçimi {cikti.shape}.")
         d = d[d[:, 4] >= self.min_guven]
         d = d[np.isin(d[:, 5].astype(int), self.hedef_idler)]
         xyxy = d[:, :4].copy()

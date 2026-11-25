@@ -33,6 +33,15 @@ pip install -r requirements.txt
 - **AMD GPU (opsiyonel):** `pip install onnx onnxruntime-directml`, sonra
   `config.py` içinde `CIHAZ = "dml"` (veya `--cihaz dml`). İlk çalıştırmada
   `models/yolov10n.onnx` üretilir. DirectML yoksa program CPU'ya düşer ve bunu yazar.
+  - Normal `onnxruntime` paketini **kurmayın**; onnxruntime-directml'in dosyalarını ezer
+    (`ImportError: cannot import name 'set_default_logger_callback'`). Bozulursa:
+    `pip install --force-reinstall --no-deps onnxruntime-directml`.
+    Bu yüzden `config.py` Ultralytics'in otomatik paket kurmasını kapatır (`YOLO_AUTOINSTALL=False`).
+  - ONNX yolu girişi 640x640 kareye doldurur; PyTorch yolu daha az dolgu kullanır. Bu yüzden
+    iki arka ucun kutu ve güven değerleri birebir aynı çıkmaz (sınırdaki tespitler değişebilir).
+    Rapordaki her sayı için hangi arka ucun kullanıldığını (`ayarlar.json`) belirtin.
+  - Hangi cihazın daha hızlı olduğunu kendi makinenizde ölçün:
+    `python src/detect.py --test-mode --gosterme --max-kare 300 --cihaz cpu` ve `--cihaz dml`.
 - `yolov10n.pt` dosyasını `models/` klasörüne kopyalayın. Scriptler ağırlık indirmez.
 
 Program açılışta hangi arka ucun ve cihazın kullanıldığını yazar
@@ -127,6 +136,27 @@ Etiket yoksa "Etiket yok" yazar ve hata vermeden çıkar. Çıktılar `runs/eval
 - `yanlis_alarm` = hiçbir etiketle eşleşmeyen tahmin sayısı
 - `alarmli_bos_goruntu` = canlı olmayan görüntülerden en az bir alarm verenlerin sayısı
 - `ort_cikarim_ms`, `medyan_cikarim_ms`
+
+## 6. İnce ayar eğitimi (train.py, opsiyonel)
+
+Hazır COCO modeli hedef sınıfları zaten tanır; önce onunla ölçüm alın. Belirli
+koşullarda (duman, loş ışık, uzak mesafe) başarı düşük kalırsa kendi verinizle ince ayar yapın:
+
+```
+data/egitim/images/train/*.jpg   data/egitim/labels/train/*.txt
+data/egitim/images/val/*.jpg     data/egitim/labels/val/*.txt
+```
+
+```powershell
+python src/train.py
+```
+
+Çıktılar `runs/egitim/<zaman>/` altına, en iyi ağırlık `models/yolov10n_ince.pt` olarak
+yazılır. Kullanmak için `config.MODEL_DOSYASI = "yolov10n_ince.pt"`, ardından `eval.py`
+ile hazır modelle aynı test setinde karşılaştırın. **Test seti görüntülerini eğitime koymayın.**
+Windows'ta AMD GPU ile eğitim yapılamaz; NVIDIA yoksa eğitim CPU'da (yavaş) çalışır.
+
+---
 
 `SINIF_SIKI_ESLESME = False` yapılırsa sınıf karışıklığı (ör. kedi→köpek) hata sayılmaz;
 kurtarma açısından "canlı var" demek yeterliyse bu ayarla da ölçüp ikisini ayrı raporlayın.
