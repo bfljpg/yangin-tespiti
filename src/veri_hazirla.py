@@ -266,7 +266,7 @@ def rtts(yazici, args, rng):
 
 
 # ===================================================================== D-Fire
-DFIRE_SINIF = {0: "duman", 1: "ates"}   # DOĞRULANMADI: README numara vermiyor; yaygın kullanım 0=smoke, 1=fire
+DFIRE_SINIF = {0: "duman", 1: "ates"}   # örnek görüntülerle doğrulandı: 0 = smoke, 1 = fire
 
 
 def dfire(yazici, args, rng):

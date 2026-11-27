@@ -105,7 +105,7 @@ Bunlar eval.py'deki koşul önekleriyle doğrudan eşleşir (`duman_`, `gece_`, 
 - Kaynak: Venâncio vd. (GAIA), Neural Computing and Applications 2022 — https://github.com/gaiasd/DFireDataset
 - İçerik: 21.000+ görüntü, 14.692 ateş + 11.865 duman kutusu, 9.838 ateş/duman olmayan görüntü; YOLO formatı
 - Lisans: **CC0 1.0** (repo'daki LICENSE dosyası okundu; GitHub "other" gösteriyor ama metin CC0)
-- Sınıflar: README sınıf numarasını yazmıyor; yaygın kullanım 0 = smoke, 1 = fire (doğrulanmadı — zip inince örnek görüntüyle kontrol edilecek)
+- Sınıflar: 0 = smoke, 1 = fire (README yazmıyor; örnek görüntülerle doğrulandı 2026-11-27)
 - Not: Ateş/duman etiketi var ama **canlı etiketi yok**. Yanlış alarm testi için görüntülere
   boş etiket koymadan önce içlerinde insan/hayvan olmadığı elle kontrol edilmeli.
 
