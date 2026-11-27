@@ -28,13 +28,13 @@ Hazır yolov10n COCO ile eğitildiği için **COCO görüntüleriyle test etmek*
 İlk adım için en verimli 4'lü: **RTTS + ExDark + ForestPersons (val) + D-Fire**.
 Bunlar eval.py'deki koşul önekleriyle doğrudan eşleşir (`duman_`, `gece_`, `orman_`, `yangin_negatif_`).
 
-## İndirme durumu (2026-11-25)
+## İndirme durumu (2026-11-27)
 
 | Set | Durum | Kaynak |
 |---|---|---|
 | ExDark | İndirildi, 500 test görüntüsü hazır | Yazarların Google Drive bağlantısı (repo `Dataset/README.md`), 1,49 GB + 5 MB etiket |
 | RTTS | İndirildi, 500 test görüntüsü hazır | RESIDE-β sayfasındaki bağlantı → utexas.box.com, `RTTS.zip` 1,07 GB |
-| D-Fire | **Elle indirilmeli** | OneDrive anonim indirmeye izin vermiyor (README §6) |
+| D-Fire | Elle indirildi (2026-11-27), 461 negatif test görüntüsü hazır | OneDrive (elle); 500 adaydan 39u insan içerdiği/şüpheli olduğu için elle çıkarıldı, kalanı kullanıcı da kontrol etti |
 | ForestPersons | **Sözleşme kabulü gerekli** | Hugging Face erişim kapısı: ad, kurum, kullanım amacı istiyor |
 
 ## Setler
