@@ -45,6 +45,22 @@ TEST = ACIK / "test_seti"
 ETIKET = ACIK / "etiketler"
 KONTROL = ACIK / "dfire_kontrol"
 SINIF_ID = {ad: i for i, ad in enumerate(config.ETIKET_SINIF_ADLARI)}
+
+# Eğitim etiketleri COCO'nun 80 sınıflık numaralarıyla yazılır. Böylece ince ayarda
+# modelin sınıflandırma katmanı korunur (7 sınıf verilirse Ultralytics bu katmanı rastgele
+# başlatır ve hazır modelin bilgisi kaybolur — 1 epok denemesinde mAP50 0.003'e düştü).
+COCO80 = ["person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat",
+          "traffic light", "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat",
+          "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe", "backpack",
+          "umbrella", "handbag", "tie", "suitcase", "frisbee", "skis", "snowboard", "sports ball",
+          "kite", "baseball bat", "baseball glove", "skateboard", "surfboard", "tennis racket",
+          "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple",
+          "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair",
+          "couch", "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse",
+          "remote", "keyboard", "cell phone", "microwave", "oven", "toaster", "sink",
+          "refrigerator", "book", "clock", "vase", "scissors", "teddy bear", "hair drier",
+          "toothbrush"]
+EGITIM_SINIF_ID = {ad: COCO80.index(ad) for ad in config.ETIKET_SINIF_ADLARI}
 RESIM_UZ = {".jpg", ".jpeg", ".png", ".bmp"}
 
 LISANS = {
@@ -52,6 +68,7 @@ LISANS = {
     "rtts": "RESIDE (akademik; lisans metni yayınlanmamış)",
     "dfire": "CC0 1.0",
     "forestpersons": "CC BY-NC-SA 4.0 (ETRI erişim sözleşmesi)",
+    "coco": "COCO: etiketler CC BY 4.0, görüntüler Flickr lisansları (COCO Terms of Use)",
 }
 
 
@@ -84,7 +101,7 @@ def kaydet(kaynak, hedef_jpg):
         return im.size
 
 
-def yolo_satirlari(kutular, w, h):
+def yolo_satirlari(kutular, w, h, sinif_id=SINIF_ID):
     """[(sinif_adi, x, y, bw, bh) piksel] -> YOLO metin satırları (kırpılmış, normalize)."""
     satirlar = []
     for ad, x, y, bw, bh in kutular:
@@ -92,7 +109,7 @@ def yolo_satirlari(kutular, w, h):
         x2, y2 = min(float(w), x + bw), min(float(h), y + bh)
         if x2 - x1 < 1 or y2 - y1 < 1:
             continue
-        satirlar.append(f"{SINIF_ID[ad]} {(x1 + x2) / 2 / w:.6f} {(y1 + y2) / 2 / h:.6f} "
+        satirlar.append(f"{sinif_id[ad]} {(x1 + x2) / 2 / w:.6f} {(y1 + y2) / 2 / h:.6f} "
                         f"{(x2 - x1) / w:.6f} {(y2 - y1) / h:.6f}")
     return satirlar
 
@@ -118,12 +135,17 @@ class Yazici:
         ad = f"{set_adi}_{kosul}_{no:05d}"
         if bolum == "test":
             img, lbl = TEST / f"{ad}.jpg", ETIKET / f"{ad}.txt"
+            sinif_id = SINIF_ID              # test: 7 sınıf, data/acik/etiketler/classes.txt
         else:
             img = config.EGITIM_KLASORU / "images" / bolum / f"{ad}.jpg"
             lbl = config.EGITIM_KLASORU / "labels" / bolum / f"{ad}.txt"
             lbl.parent.mkdir(parents=True, exist_ok=True)
+            # eğitim: COCO numaraları, data/egitim/classes.txt (80 sınıf; train.py okur)
+            (config.EGITIM_KLASORU / "classes.txt").write_text("\n".join(COCO80) + "\n",
+                                                               encoding="utf-8")
+            sinif_id = EGITIM_SINIF_ID
         w, h = kaydet(kaynak, img)
-        satir = yolo_satirlari(kutular, w, h)
+        satir = yolo_satirlari(kutular, w, h, sinif_id)
         lbl.write_text("\n".join(satir) + ("\n" if satir else ""), encoding="utf-8")
         self.csv.writerow([img.name, bolum, set_adi, kosul, str(kaynak.relative_to(config.KOK)),
                            len(satir), LISANS[set_adi]])
@@ -352,6 +374,70 @@ def forestpersons(yazici, args, rng):
         print(f"[TAMAM] forestpersons: {min(len(havuz), args.egitim_max)} eğitim görüntüsü")
 
 
+# ===================================================================== COCO (sadece eğitim)
+COCO_ETIKET_URL = "http://images.cocodataset.org/annotations/annotations_trainval2017.zip"
+COCO_RESIM_URL = "http://images.cocodataset.org/train2017/"
+
+
+def coco(yazici, args, rng):
+    """
+    Eğitimde sınıfların unutulmaması için COCO train2017'den her hedef sınıftan
+    --coco-sinif kadar görüntü ekler (normal koşul örnekleri). Sadece eğitim setine yazar;
+    COCO val2017'ye dokunulmaz. Tüm COCO (~19 GB) yerine sadece seçilen görüntüler iner.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    kok = HAM / "coco"
+    kok.mkdir(parents=True, exist_ok=True)
+    etiket_zip = kok / "annotations_trainval2017.zip"
+    if not etiket_zip.exists():
+        print("[BİLGİ] COCO etiketleri indiriliyor (253 MB)...")
+        urllib.request.urlretrieve(COCO_ETIKET_URL, etiket_zip)
+    js = kok / "annotations" / "instances_train2017.json"
+    if not js.exists():
+        with zipfile.ZipFile(etiket_zip) as z:
+            z.extract("annotations/instances_train2017.json", kok)
+    print("[BİLGİ] COCO etiketleri okunuyor (büyük dosya, ~1 dk)...")
+    d = json.loads(js.read_text(encoding="utf-8"))
+    kat = {c["id"]: c["name"] for c in d["categories"] if c["name"] in SINIF_ID}
+    resim = {im["id"]: im["file_name"] for im in d["images"]}
+    kutular = {}
+    for a in d["annotations"]:
+        if a["category_id"] in kat and not a.get("iscrowd", 0):
+            kutular.setdefault(a["image_id"], []).append((kat[a["category_id"]], *a["bbox"]))
+    del d
+
+    secilen, alindi = [], set()
+    for ad in config.ETIKET_SINIF_ADLARI:
+        adaylar = sorted(i for i, k in kutular.items() if any(b[0] == ad for b in k))
+        rng.shuffle(adaylar)
+        n = 0
+        for i in adaylar:
+            if n >= args.coco_sinif:
+                break
+            if i not in alindi:
+                alindi.add(i)
+                secilen.append((ad, i))
+                n += 1
+        print(f"[BİLGİ] coco: {ad} için {n} görüntü (aday {len(adaylar)})")
+
+    klasor = kok / "train2017"
+    klasor.mkdir(exist_ok=True)
+
+    def indir(i):
+        yol = klasor / resim[i]
+        if not yol.exists():
+            urllib.request.urlretrieve(COCO_RESIM_URL + resim[i], yol)
+        return yol
+
+    print(f"[BİLGİ] coco: {len(secilen)} görüntü indiriliyor...")
+    with ThreadPoolExecutor(8) as havuz:
+        yollar = list(havuz.map(indir, [i for _, i in secilen]))
+    ogeler = [(ad, yol, kutular[i]) for (ad, i), yol in zip(secilen, yollar)]
+    for j, (bolum, (ad, yol, k)) in enumerate(egitime_bol(ogeler, len(ogeler), rng)):
+        yazici.yaz(bolum, "coco", ad, j, yol, k)
+    print(f"[TAMAM] coco: {len(ogeler)} eğitim görüntüsü (test setine girmez)")
+
+
 def forestpersons_indir(yazici, args, rng):
     """
     Tüm seti (96 bin görüntü) indirmek yerine sadece etiketleri ve seçilecek kadar
@@ -387,7 +473,8 @@ def forestpersons_indir(yazici, args, rng):
 
 # ===================================================================== Ana
 ISLEMLER = {"exdark": exdark, "rtts": rtts, "dfire": dfire, "dfire-onayla": dfire_onayla,
-            "forestpersons": forestpersons, "forestpersons-indir": forestpersons_indir}
+            "forestpersons": forestpersons, "forestpersons-indir": forestpersons_indir,
+            "coco": coco}
 
 
 def main():
@@ -397,6 +484,7 @@ def main():
     ap.add_argument("--egitim", action="store_true", help="kalan görüntülerden eğitim seti de yaz")
     ap.add_argument("--egitim-max", type=int, default=2000, help="set başına eğitim görüntüsü üst sınırı")
     ap.add_argument("--tohum", type=int, default=0, help="rastgele seçim tohumu (tekrarlanabilirlik)")
+    ap.add_argument("--coco-sinif", type=int, default=300, help="coco: sınıf başına görüntü sayısı")
     args = ap.parse_args()
 
     # Aynı setin önceki çıktısını sil (dfire kontrol klasörü korunur, sadece test kayıtları gider)
@@ -409,7 +497,7 @@ def main():
             ISLEMLER[s](yazici, args, random.Random(f"{args.tohum}-{s}"))
     finally:
         yazici.kapat()
-    if args.egitim:
+    if args.egitim and "coco" not in args.setler:
         print("[UYARI] Eğitim setinde horse/cow/sheep/bird örneği yok; bu verilerle ince ayar\n"
               "  bu sınıfları unutturabilir. Eğitim öncesi COCO'dan bu sınıflar eklenmeli.")
     print(f"\nTest için: python src/eval.py --test-seti {TEST.relative_to(config.KOK)} "

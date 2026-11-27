@@ -103,6 +103,7 @@ def main():
     ap.add_argument("--test-seti", help="görüntü klasörü (varsayılan config.TEST_SETI_KLASORU)")
     ap.add_argument("--etiketler", help="etiket klasörü (varsayılan config.ETIKET_KLASORU)")
     ap.add_argument("--ad", default="", help="çıktı klasör adına eklenecek kısa isim (örn. acik)")
+    ap.add_argument("--model", help="models/ altındaki ağırlık (varsayılan config.MODEL_DOSYASI)")
     args = ap.parse_args()
 
     # Klasörler komut satırından verildiyse config'i bu koşu için ez (ayarlar.json'a da yansır)
@@ -134,7 +135,7 @@ def main():
     import numpy as np
     from dedektor import Dedektor
     try:
-        dedektor = Dedektor(cihaz=args.cihaz)
+        dedektor = Dedektor(cihaz=args.cihaz, model_dosyasi=args.model)
     except (FileNotFoundError, ValueError) as e:
         print(f"[HATA] {e}")
         return 1

@@ -196,6 +196,37 @@ python src/train.py
 yazılır. Kullanmak için `config.MODEL_DOSYASI = "yolov10n_ince.pt"`, ardından `eval.py`
 ile hazır modelle aynı test setinde karşılaştırın. **Test seti görüntülerini eğitime koymayın.**
 Windows'ta AMD GPU ile eğitim yapılamaz; NVIDIA yoksa eğitim CPU'da (yavaş) çalışır.
+Hattı denemek için: `python src/train.py --epok 1 --oran 0.02` (sonuç models/'a kopyalanmaz).
+
+### Colab ile eğitim (önerilen)
+
+1. Eğitim setini hazırla (test seti aynı tohumla aynı kalır):
+   ```powershell
+   python src/veri_hazirla.py exdark rtts --egitim
+   ```
+   ```powershell
+   python src/veri_hazirla.py coco
+   ```
+   `coco`, her hedef sınıftan 300 COCO train2017 görüntüsü ekler (`--coco-sinif`); böylece
+   ince ayar at/inek/koyun/kuş gibi sınıfları unutturmaz. Sadece seçilen görüntüler iner.
+2. Paketle: `python src/paketle.py` → proje kökünde `colab_paket.zip`
+3. Zip'i Google Drive'da **Sürücüm** köküne yükle (paylaşma: ExDark yeniden dağıtılamaz).
+4. Colab'da `notebooks/egitim_colab.ipynb`'yi aç (*Dosya → Not defteri yükle*), T4 GPU seç,
+   hücreleri sırayla çalıştır.
+5. İnen `sonuc_egitim.zip` içindeki `models/yolov10n_ince.pt`'yi yereldeki `models/`'a koy,
+   `runs/...` klasörünü de `runs/` altına aç (eğitim grafikleri ve results.csv rapor için).
+6. Karşılaştır (aynı test seti, aynı cihaz):
+   ```powershell
+   python src/eval.py --test-seti data/acik/test_seti --etiketler data/acik/etiketler --ad ince --model yolov10n_ince.pt
+   ```
+   Sonucu `--model` vermeden alınan (hazır model) ölçümle karşılaştırın. Canlıda da
+   `python src/detect.py --model yolov10n_ince.pt` kullanılabilir; kalıcı yapmak için
+   `config.MODEL_DOSYASI`. DirectML için ONNX dosyası, .pt daha yeniyse otomatik yeniden üretilir.
+
+Not: Eğitim etiketleri COCO'nun 80 sınıflık numaralarıyla yazılır (`data/egitim/classes.txt`).
+7 sınıflı etiketle eğitimde Ultralytics sınıflandırma katmanını rastgele başlatıyor; 1 epok
+denemesinde doğrulama mAP50 0.003 çıktı. 80 sınıflı düzende tüm ağırlıklar aktarılıyor ve
+aynı denemede 0.67 çıktı (CPU, verinin %2'si, 1 epok — sadece hattın doğrulaması).
 
 ---
 

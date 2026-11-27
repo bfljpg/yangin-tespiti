@@ -4,6 +4,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
-data/egitim/veri.yaml
+data/egitim/
 data/ham/
 data/acik/
+colab_paket.zip

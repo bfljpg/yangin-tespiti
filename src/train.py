@@ -40,6 +40,9 @@ def main():
     ap.add_argument("--epok", type=int, default=config.EPOK)
     ap.add_argument("--batch", type=int, default=config.BATCH)
     ap.add_argument("--cihaz", choices=["auto", "cuda", "cpu"], default="auto")
+    ap.add_argument("--oran", type=float, default=1.0,
+                    help="eğitim verisinin kullanılacak oranı; <1 ise sadece hattı denemek içindir "
+                         "ve sonuç models/ altına kopyalanmaz")
     args = ap.parse_args()
 
     kok = config.EGITIM_KLASORU
@@ -82,10 +85,13 @@ def main():
         data=str(yaml_yolu), epochs=args.epok, batch=args.batch, imgsz=config.GORUNTU_BOYUTU,
         patience=config.SABIR, device=cihaz, workers=config.EGITIM_WORKERS,
         project=str(config.RUNS_KLASORU / "egitim"), name=isim, exist_ok=False,
+        fraction=args.oran,
     )
 
     en_iyi = config.RUNS_KLASORU / "egitim" / isim / "weights" / "best.pt"
-    if en_iyi.exists():
+    if args.oran < 1.0:
+        print(f"[BİLGİ] Deneme koşusu (--oran {args.oran}); ağırlık models/ altına kopyalanmadı.")
+    elif en_iyi.exists():
         hedef = config.MODEL_KLASORU / config.EGITIM_CIKTI_MODEL
         shutil.copy2(en_iyi, hedef)
         print(f"[BİLGİ] En iyi ağırlık kopyalandı: {hedef}")

@@ -203,6 +203,7 @@ def main():
     ap.add_argument("--video", help="--test-mode ile okunacak video dosyası")
     ap.add_argument("--cihaz", choices=["auto", "cuda", "cpu", "dml"], default=None,
                     help="config.CIHAZ değerini geçersiz kılar")
+    ap.add_argument("--model", help="models/ altındaki ağırlık (varsayılan config.MODEL_DOSYASI)")
     ap.add_argument("--kaydet", action="store_true", help="video kaydını aç (config'i ezer)")
     ap.add_argument("--gosterme", action="store_true", help="pencere açma (ATIŞ tuşu çalışmaz)")
     ap.add_argument("--max-kare", type=int, default=0, help="bu kadar kareden sonra dur (0=sınırsız)")
@@ -232,7 +233,7 @@ def main():
 
     # --- Model
     try:
-        dedektor = Dedektor(cihaz=args.cihaz)
+        dedektor = Dedektor(cihaz=args.cihaz, model_dosyasi=args.model)
     except (FileNotFoundError, ValueError) as e:
         print(f"[HATA] {e}")
         kaynak.release()

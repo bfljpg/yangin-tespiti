@@ -45,14 +45,15 @@ class Dedektor:
     cikarim_ms: ön işleme + model + son işleme dahil duvar saati süresi.
     """
 
-    def __init__(self, cihaz=None, min_guven=None):
+    def __init__(self, cihaz=None, min_guven=None, model_dosyasi=None):
         self.min_guven = config.MIN_LOG_GUVEN if min_guven is None else min_guven
         istenen = (cihaz or config.CIHAZ).lower()
-        pt_yolu = config.MODEL_KLASORU / config.MODEL_DOSYASI
+        self.model_dosyasi = model_dosyasi or config.MODEL_DOSYASI
+        pt_yolu = config.MODEL_KLASORU / self.model_dosyasi
         if not pt_yolu.exists():
             raise FileNotFoundError(
                 f"Model dosyası bulunamadı: {pt_yolu}\n"
-                f"'{config.MODEL_DOSYASI}' dosyasını models/ klasörüne elle kopyalayın."
+                f"'{self.model_dosyasi}' dosyasını models/ klasörüne elle kopyalayın."
             )
 
         self.arka_uc = None
@@ -114,7 +115,8 @@ class Dedektor:
     def _dml_hazirla(self, pt_yolu):
         import onnxruntime as ort
         onnx_yolu = pt_yolu.with_suffix(".onnx")
-        if not onnx_yolu.exists():
+        # .pt dosyası değiştiyse (örn. yeni eğitilmiş ağırlık) eski .onnx kullanılmasın
+        if not onnx_yolu.exists() or onnx_yolu.stat().st_mtime < pt_yolu.stat().st_mtime:
             # Tek seferlik dışa aktarım (onnx paketi gerekir). Ağırlık indirilmez,
             # models/ altındaki .pt dosyasından üretilir.
             print(f"[BİLGİ] {onnx_yolu.name} yok, {pt_yolu.name} dosyasından üretiliyor...")
@@ -213,7 +215,8 @@ class Dedektor:
 
     def bilgi(self):
         """ayarlar.json'a yazılacak özet."""
-        b = {"arka_uc": self.arka_uc, "cihaz": self.cihaz_aciklama,
+        b = {"model_dosyasi": self.model_dosyasi, "arka_uc": self.arka_uc,
+             "cihaz": self.cihaz_aciklama,
              "hedef_siniflar": [self.sinif_adlari[i] for i in self.hedef_idler]}
         try:
             import ultralytics
