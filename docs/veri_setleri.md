@@ -35,7 +35,7 @@ Bunlar eval.py'deki koşul önekleriyle doğrudan eşleşir (`duman_`, `gece_`, 
 | ExDark | İndirildi, 500 test görüntüsü hazır | Yazarların Google Drive bağlantısı (repo `Dataset/README.md`), 1,49 GB + 5 MB etiket |
 | RTTS | İndirildi, 500 test görüntüsü hazır | RESIDE-β sayfasındaki bağlantı → utexas.box.com, `RTTS.zip` 1,07 GB |
 | D-Fire | Elle indirildi (2026-11-27), 461 negatif test görüntüsü hazır | OneDrive (elle); 500 adaydan 39u insan içerdiği/şüpheli olduğu için elle çıkarıldı, kalanı kullanıcı da kontrol etti |
-| ForestPersons | **Sözleşme kabulü gerekli** | Hugging Face erişim kapısı: ad, kurum, kullanım amacı istiyor |
+| ForestPersons | İndirildi (2026-11-27), 500 test + 2000 eğitim görüntüsü | Hugging Face (sözleşme kullanıcı tarafından kabul edildi); sadece etiketler + seçilen görüntüler indi (1,2 GB). Train/val/test farklı video klasörlerinden (ortak klasör 0) |
 
 ## Setler
 
@@ -66,7 +66,7 @@ Bunlar eval.py'deki koşul önekleriyle doğrudan eşleşir (`duman_`, `gece_`, 
 - Lisans: CC BY-NC-SA 4.0 (ticari olmayan araştırma); erişim için Hugging Face'te sözleşme
   kabulü gerekir. Sözleşme askeri/hedefleme kullanımını yasaklar, arama-kurtarma ve afet
   yardımını açıkça serbest bırakır.
-- Format: COCO JSON (`annotations.zip`), resmi train/val/test ayrımı
+- Format: COCO JSON (`annotations.zip`), resmi train/val/test ayrımı; görünürlük `attributes.visibility_level` (20/40/70/100)
 - Not: Büyük; `veri_hazirla.py forestpersons-indir` sadece gereken görüntüleri indirir
 
 ### HERIDAL — havadan arama-kurtarma

@@ -91,14 +91,22 @@ def resim_bul(kok):
     return {p.stem.lower(): p for p in kok.rglob("*") if p.suffix.lower() in RESIM_UZ}
 
 
-def kaydet(kaynak, hedef_jpg):
-    """Görüntüyü EXIF'siz RGB JPEG olarak yazar, (genişlik, yükseklik) döner."""
+def kaydet(kaynak, hedef_jpg, en_uzun=None):
+    """
+    Görüntüyü EXIF'siz RGB JPEG olarak yazar ve ORİJİNAL (genişlik, yükseklik) döner.
+    en_uzun verilirse uzun kenar bu boyuta küçültülür (oran korunur); YOLO etiketleri
+    normalize olduğu için orijinal boyutla hesaplanan etiketler küçük görüntüde de geçerlidir.
+    """
     from PIL import Image
     with Image.open(kaynak) as im:
         im = im.convert("RGB")
+        boyut = im.size
+        if en_uzun and max(boyut) > en_uzun:
+            r = en_uzun / max(boyut)
+            im = im.resize((round(boyut[0] * r), round(boyut[1] * r)), Image.BILINEAR)
         hedef_jpg.parent.mkdir(parents=True, exist_ok=True)
         im.save(hedef_jpg, "JPEG", quality=95)
-        return im.size
+        return boyut
 
 
 def yolo_satirlari(kutular, w, h, sinif_id=SINIF_ID):
@@ -144,7 +152,8 @@ class Yazici:
             (config.EGITIM_KLASORU / "classes.txt").write_text("\n".join(COCO80) + "\n",
                                                                encoding="utf-8")
             sinif_id = EGITIM_SINIF_ID
-        w, h = kaydet(kaynak, img)
+        # Eğitim görüntüleri en fazla 1280 px (model 640'ta eğitilir; Colab paketi şişmesin)
+        w, h = kaydet(kaynak, img, None if bolum == "test" else 1280)
         satir = yolo_satirlari(kutular, w, h, sinif_id)
         lbl.write_text("\n".join(satir) + ("\n" if satir else ""), encoding="utf-8")
         self.csv.writerow([img.name, bolum, set_adi, kosul, str(kaynak.relative_to(config.KOK)),
@@ -344,8 +353,11 @@ def forestpersons(yazici, args, rng):
 
     def kosul_bul(anns):
         # Görüntüdeki en düşük görünürlük oranı (20/40/70/100) koşul olarak kullanılır
-        gor = [a.get("visibility") for a in anns if a.get("visibility") is not None]
-        return f"gorunurluk{min(int(float(g)) for g in gor)}" if gor else "orman"
+        gor = [a.get("attributes", {}).get("visibility_level") for a in anns]
+        gor = [int(g) for g in gor if g is not None]
+        if not anns:
+            return "bos"          # kişi yok (negatif örnek)
+        return f"gorunurluk{min(gor)}" if gor else "orman"
 
     def islenebilir(liste):
         sonuc = []
@@ -463,11 +475,15 @@ def forestpersons_indir(yazici, args, rng):
             continue
         resimler = json.loads(yol.read_text(encoding="utf-8"))["images"]
         rng.shuffle(resimler)
-        for i, im in enumerate(resimler[:n]):
+        from concurrent.futures import ThreadPoolExecutor
+
+        def indir(im):
             if not (kok / "images" / im["file_name"]).exists():
                 hf_hub_download(filename=f"images/{im['file_name']}", **depo)
-            if i % 100 == 0:
-                print(f"[BİLGİ] {js}: {i}/{n} görüntü")
+
+        print(f"[BİLGİ] {js}: {min(n, len(resimler))} görüntü indiriliyor...")
+        with ThreadPoolExecutor(8) as havuz:
+            list(havuz.map(indir, resimler[:n]))
     forestpersons(yazici, args, rng)
 
 
