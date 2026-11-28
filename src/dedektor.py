@@ -75,6 +75,9 @@ class Dedektor:
                 self.hedef_idler.append(ad_to_id[ad])
             else:
                 print(f"[UYARI] Hedef sınıf '{ad}' modelde yok, yok sayılıyor.")
+        if not self.hedef_idler and len(self.sinif_adlari) == 1:
+            # Tek sınıflı model (örn. 'canli'): o sınıfın kendisi hedeftir
+            self.hedef_idler = list(self.sinif_adlari)
         if not self.hedef_idler:
             raise ValueError("Hiçbir hedef sınıf modelde bulunamadı (config.HEDEF_SINIFLAR).")
 
@@ -115,6 +118,15 @@ class Dedektor:
     def _dml_hazirla(self, pt_yolu):
         import onnxruntime as ort
         onnx_yolu = pt_yolu.with_suffix(".onnx")
+        # ONNX sabit giriş boyutlu; istenen boyut farklıysa o boyuta ayrı kopya üretilir
+        if onnx_yolu.exists():
+            sekil = ort.InferenceSession(str(onnx_yolu), providers=["CPUExecutionProvider"]
+                                         ).get_inputs()[0].shape
+            if isinstance(sekil[-1], int) and sekil[-1] != config.GORUNTU_BOYUTU:
+                import shutil
+                pt_yolu = pt_yolu.with_name(f"{pt_yolu.stem}_{config.GORUNTU_BOYUTU}.pt")
+                shutil.copy2(pt_yolu.with_name(self.model_dosyasi), pt_yolu)
+                onnx_yolu = pt_yolu.with_suffix(".onnx")
         # .pt dosyası değiştiyse (örn. yeni eğitilmiş ağırlık) eski .onnx kullanılmasın
         if not onnx_yolu.exists() or onnx_yolu.stat().st_mtime < pt_yolu.stat().st_mtime:
             # Tek seferlik dışa aktarım (onnx paketi gerekir). Ağırlık indirilmez,
