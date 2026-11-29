@@ -232,3 +232,19 @@ aynı denemede 0.67 çıktı (CPU, verinin %2'si, 1 epok — sadece hattın doğ
 
 `SINIF_SIKI_ESLESME = False` yapılırsa sınıf karışıklığı (ör. kedi→köpek) hata sayılmaz;
 kurtarma açısından "canlı var" demek yeterliyse bu ayarla da ölçüp ikisini ayrı raporlayın.
+
+## 8. eval.py ek seçenekleri ve sonuçlar
+
+`eval.py` tek çıkarımla birden çok eşik ölçebilir ve kaynağa göre özet verir:
+
+```powershell
+python src/eval.py --test-seti data/acik/test_seti --etiketler data/acik/etiketler --esikler 0.10,0.25,0.50 --canli --imgsz 960 --model yolov10s_canli_960_v4.pt --cihaz cpu --ad v4_960_cpu
+```
+
+- `--esikler`: virgülle ayrılmış güven eşikleri (çıkarım bir kez yapılır).
+- `--canli`: tüm hedef sınıfları tek "canlı" sınıfı sayar (tek sınıflı modeller için).
+- `--imgsz`: modelin giriş boyutu (DirectML'de farklı boyutta ayrı ONNX üretilir).
+- Özette `KAYNAK:` satırları (exdark, rtts, forestpersons, dfire) ve D-Fire için `alarm_orani_bos` var.
+
+Ölçülen sonuçlar: `docs/sonuclar.md`. v4 için D-Fire negatif adayları: `python src/dfire_negatif.py`
+(Ayrıntı: dosya başındaki açıklama; adaylar elle kontrol edilmeli.)
