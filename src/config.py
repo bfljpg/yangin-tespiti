@@ -38,7 +38,7 @@ YARIM_HASSASIYET = False             # sadece CUDA'da FP16; varsayılan kapalı 
 HEDEF_SINIFLAR = ["person", "cat", "dog", "horse", "cow", "sheep", "bird"]
 
 # ---------------------------------------------------------------- Karar mantığı
-GUVEN_ESIGI = 0.25          # hedef bu güvenin üstündeyse "görüldü" sayılır (v4 için çalışma noktası, val'de seçildi)
+GUVEN_ESIGI = 0.25          # hedef bu güvenin üstündeyse "görüldü" sayılır (v4 için varsayılan; 0,10/0,25/0,50 sonuçları docs/sonuclar.md'de)
 ARDISIK_KARE = 5            # bu kadar ardışık karede görülürse durum HAZIR olur
 MIN_LOG_GUVEN = 0.10        # bunun altındaki tespitler hiç alınmaz (log + ekran alt sınırı)
 ATIS_TUSU = "a"             # HAZIR iken operatör onayı

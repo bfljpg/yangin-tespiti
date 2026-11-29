@@ -25,8 +25,9 @@ D-Fire 461 (canlı yok, yanlış alarm ölçer). Ayrıntı: `docs/veri_setleri.m
 Eğitim ayarları Colab oturumunun kayıtlarına (Drive `yangin_runs/`, `egitim_v4.py`) dayanıyor;
 v1 hatalı çıktığı için kullanılmadı. Eğitim verisi: COCO, ExDark, RTTS, ForestPersons
 (train 6885, val 1215). v4'te buna D-Fire train bölümünden 434 negatif eklendi
-(369 train, ~65 val); modellerin bir şey bulduğu 66 görüntü baştan dışlandı, kalanlar elle
-kontrol edilmedi.
+(370 train, 64 val); modellerin bir şey bulduğu 66 görüntü baştan dışlandı, kalanlar elle
+kontrol edilmedi. v3 kesintiye uğradığı için `resume` ile sürdürüldü; v4 ise kesintisiz tek
+koşuda 40 epok eğitildi, en iyi epok 29 (v3 ile bit düzeyinde aynı gidişat beklenmemeli).
 
 ## Genel sonuç (CPU, tüm test seti)
 
@@ -74,7 +75,7 @@ yalnız duman 12/115 → 5/115, yalnız ateş 0/26 → 0/26, ikisi birden 1/76 �
 
 | Model | CPU | DirectML (AMD) |
 |---|---|---|
-| Hazır | 11,8 ms | 14,1 ms |
+| Hazır | 11,8 ms | 14,0 ms |
 | v2 (640) | 11,6 ms | 13,0 ms |
 | v3 (960) | 42,3 ms | 26,7 ms |
 | v3 (640 giriş) | 21,8 ms | 18,1 ms |
@@ -89,8 +90,10 @@ yalnız duman 12/115 → 5/115, yalnız ateş 0/26 → 0/26, ikisi birden 1/76 �
 - **Toplam yanlış alarm v4'te azalmadı** (0,25 eşikte 426 → 445): kazanç ateş/duman sahnelerine
   özgü; ForestPersons'ta kesinlik 0,908 → 0,873 düştü.
 - Her model tek tohumla bir kez eğitildi; yaklaşık 1 puanlık farklar eğitim gürültüsü olabilir.
-- v3 ve v4 960 girişte 640'tan hem daha doğru hem D-Fire'da daha az alarm veriyor, ama yaklaşık
-  2 kat yavaş. CPU'da 960 (~42 ms) 30 FPS kamerayı yakalamaz; DirectML'de (~27 ms) sınırda.
+- v3 ve v4, 960 girişte 640'a göre daha yüksek doğru tespit oranı veriyor (0,25 eşikte 0,820 / 0,819
+  ve 0,797 / 0,796); D-Fire'da 0,10 ve 0,25 eşiklerinde alarmlı görüntü de daha az. 0,50 eşikte bu
+  tutmuyor (v3: 960'ta 8, 640'ta 4; v4: 6 ve 7; sayılar küçük). 960 yaklaşık 2 kat yavaş.
+  CPU'da 960 (~42 ms) 30 FPS kamerayı yakalamaz; DirectML'de (~27 ms) sınırda.
   Gerçek zamanlı davranış C922 ile ayrıca ölçülmeli.
 
 ## Sınırlar
@@ -98,12 +101,15 @@ yalnız duman 12/115 → 5/115, yalnız ateş 0/26 → 0/26, ikisi birden 1/76 �
 - D-Fire'ın train ve test bölümleri bağımsız değil (test görüntülerine çok benzeyen 153 aday
   atıldı, `src/dfire_negatif.py`). D-Fire sonucu bu yüzden biraz iyimser olabilir.
 - v4'ün 434 negatifi elle kontrol edilmedi; içinde modellerin görmediği küçük/uzak bir canlı
-  olabilir. Doğru tespit oranının düşmemesi bu riskin pratikte belirgin olmadığını gösteriyor.
+  olabilir. Test setinde doğru tespit oranı düşmedi, ama test setinde küçük/uzak canlı ve hayvan
+  azdır; bu, riskin olmadığını göstermez, yalnızca belirgin bir kayıp görünmediği anlamına gelir.
 - RTTS'te eğitim ve test sahneleri aynı trafik kameralarından olabilir (sahne ayrımı
   doğrulanmadı). ForestPersons'ta train/val/test farklı video klasörlerinden (kontrol edildi).
 - Test setinde hayvan örneği az: horse/cow/sheep/bird sınıflarında unutma ölçülmedi.
-- Görüntüler RGB; termal veri yok. Uçuş ve saha testi yok. Eşikler (0,10 ve 0,25) val'de
-  seçildi, test'e bakılarak değiştirilmedi.
+- Görüntüler RGB; termal veri yok. Uçuş ve saha testi yok. Bu belgede eşik seçimi yapılmadı:
+  0,10, 0,25 ve 0,50 için sonuçlar yan yana verildi. Çalışma noktası C922 ile saha ölçümüne göre
+  belirlenmelidir.
+- Her model tek koşu ve tek tohumla ölçüldü; bu belgede güven aralığı yok.
 - 0,85 recall / 0,80 kesinlik hedefi (çalışma sırasında konmuş, proje belgesinde yazılı değil)
   test setinde de aynı anda sağlanamadı: v3/v4 0,10 eşikte recall ~0,855, kesinlik ~0,74.
 
