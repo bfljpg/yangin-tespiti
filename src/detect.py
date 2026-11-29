@@ -204,10 +204,13 @@ def main():
     ap.add_argument("--cihaz", choices=["auto", "cuda", "cpu", "dml"], default=None,
                     help="config.CIHAZ değerini geçersiz kılar")
     ap.add_argument("--model", help="models/ altındaki ağırlık (varsayılan config.MODEL_DOSYASI)")
+    ap.add_argument("--imgsz", type=int, help="model giriş boyutu (varsayılan config.GORUNTU_BOYUTU)")
     ap.add_argument("--kaydet", action="store_true", help="video kaydını aç (config'i ezer)")
     ap.add_argument("--gosterme", action="store_true", help="pencere açma (ATIŞ tuşu çalışmaz)")
     ap.add_argument("--max-kare", type=int, default=0, help="bu kadar kareden sonra dur (0=sınırsız)")
     args = ap.parse_args()
+    if args.imgsz:
+        config.GORUNTU_BOYUTU = args.imgsz   # ayarlar.json'a da bu değer yazılır
 
     if args.kamera_listele:
         kameralari_listele()

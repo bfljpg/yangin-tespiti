@@ -20,10 +20,12 @@ TEST_SETI_KLASORU = KOK / "data" / "test_seti"
 ETIKET_KLASORU = KOK / "data" / "etiketler"
 
 # ---------------------------------------------------------------- Model
-MODEL_DOSYASI = "yolov10n.pt"        # models/ altında olmalı (elle konur, indirilmez)
-GORUNTU_BOYUTU = 640                 # modelin giriş boyutu (imgsz)
+MODEL_DOSYASI = "yolov10s_canli_960_v4.pt"   # models/ altında olmalı (elle konur, indirilmez)
+# v4: yolov10s, tek sınıf "canli", 960 girişle eğitildi (docs/sonuclar.md). Hazır COCO modeline
+# dönmek için: --model yolov10n.pt --imgsz 640 (detect.py) veya buradaki iki satırı değiştirin.
+GORUNTU_BOYUTU = 960                 # modelin giriş boyutu (imgsz); eğitimdekiyle aynı olmalı
 
-# Cihaz: "auto" -> CUDA varsa CUDA, yoksa CPU
+# Cihaz: "auto" -> CUDA varsa CUDA; yoksa DirectML (onnxruntime-directml kuruluysa); yoksa CPU
 #        "cuda" / "cpu" -> zorla
 #        "dml"  -> AMD/Intel GPU için ONNX Runtime DirectML (onnxruntime-directml gerekir);
 #                  kullanılamazsa CPU'ya düşer
@@ -31,13 +33,14 @@ CIHAZ = "auto"
 YARIM_HASSASIYET = False             # sadece CUDA'da FP16; varsayılan kapalı (FP32)
 
 # ---------------------------------------------------------------- Hedef sınıflar
-# COCO sınıf adları (yolov10n.pt COCO ile eğitilmiştir)
+# COCO sınıf adları (yolov10n.pt COCO ile eğitilmiştir). Tek sınıflı modelde ("canli")
+# bu liste yok sayılır; modelin tek sınıfı hedef olur.
 HEDEF_SINIFLAR = ["person", "cat", "dog", "horse", "cow", "sheep", "bird"]
 
 # ---------------------------------------------------------------- Karar mantığı
-GUVEN_ESIGI = 0.50          # hedef bu güvenin üstündeyse "görüldü" sayılır
+GUVEN_ESIGI = 0.25          # hedef bu güvenin üstündeyse "görüldü" sayılır (v4 için çalışma noktası, val'de seçildi)
 ARDISIK_KARE = 5            # bu kadar ardışık karede görülürse durum HAZIR olur
-MIN_LOG_GUVEN = 0.25        # bunun altındaki tespitler hiç alınmaz (log + ekran alt sınırı)
+MIN_LOG_GUVEN = 0.10        # bunun altındaki tespitler hiç alınmaz (log + ekran alt sınırı)
 ATIS_TUSU = "a"             # HAZIR iken operatör onayı
 CIKIS_TUSU = "q"
 ATIS_GOSTERIM_S = 1.5       # ATIŞ mesajının ekranda kalma süresi (s)

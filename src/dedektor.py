@@ -48,6 +48,11 @@ class Dedektor:
     def __init__(self, cihaz=None, min_guven=None, model_dosyasi=None):
         self.min_guven = config.MIN_LOG_GUVEN if min_guven is None else min_guven
         istenen = (cihaz or config.CIHAZ).lower()
+        if istenen == "auto":
+            # CUDA yoksa AMD/Intel GPU için DirectML'i dene, o da yoksa CPU
+            import torch
+            if not torch.cuda.is_available() and _dml_var_mi():
+                istenen = "dml"
         self.model_dosyasi = model_dosyasi or config.MODEL_DOSYASI
         pt_yolu = config.MODEL_KLASORU / self.model_dosyasi
         if not pt_yolu.exists():
@@ -70,14 +75,15 @@ class Dedektor:
         # Hedef sınıf adlarını model sınıf numaralarına çevir
         ad_to_id = {ad: i for i, ad in self.sinif_adlari.items()}
         self.hedef_idler = []
-        for ad in config.HEDEF_SINIFLAR:
-            if ad in ad_to_id:
-                self.hedef_idler.append(ad_to_id[ad])
-            else:
-                print(f"[UYARI] Hedef sınıf '{ad}' modelde yok, yok sayılıyor.")
-        if not self.hedef_idler and len(self.sinif_adlari) == 1:
+        if len(self.sinif_adlari) == 1:
             # Tek sınıflı model (örn. 'canli'): o sınıfın kendisi hedeftir
             self.hedef_idler = list(self.sinif_adlari)
+        else:
+            for ad in config.HEDEF_SINIFLAR:
+                if ad in ad_to_id:
+                    self.hedef_idler.append(ad_to_id[ad])
+                else:
+                    print(f"[UYARI] Hedef sınıf '{ad}' modelde yok, yok sayılıyor.")
         if not self.hedef_idler:
             raise ValueError("Hiçbir hedef sınıf modelde bulunamadı (config.HEDEF_SINIFLAR).")
 

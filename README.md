@@ -43,6 +43,9 @@ pip install -r requirements.txt
   - Hangi cihazın daha hızlı olduğunu kendi makinenizde ölçün:
     `python src/detect.py --test-mode --gosterme --max-kare 300 --cihaz cpu` ve `--cihaz dml`.
 - `yolov10n.pt` dosyasını `models/` klasörüne kopyalayın. Scriptler ağırlık indirmez.
+- **Varsayılan model v4** (`models/yolov10s_canli_960_v4.pt`, tek sınıf "canli", 960 giriş; `docs/sonuclar.md`).
+  Varsayılan eşik 0,25, ardışık kare 5. Cihaz `auto`: CUDA, yoksa DirectML, yoksa CPU.
+  Hazır COCO modeliyle çalışmak için: `python src/detect.py --model yolov10n.pt --imgsz 640`.
 
 Program açılışta hangi arka ucun ve cihazın kullanıldığını yazar
 (`[BİLGİ] Cihaz : CUDA (...)` / `CPU` / `DirectML (GPU)`); bu bilgi
