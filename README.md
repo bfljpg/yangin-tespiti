@@ -1,8 +1,13 @@
 # Yangında Mahsur Kalan Canlı Tespiti – Yer Prototipi
 
-TÜBİTAK 2209-A projesi. Logitech C922 Pro (RGB webcam) + YOLOv10n ile canlı tespiti,
+TÜBİTAK 2209-A projesi. Logitech C922 Pro (RGB webcam) + YOLOv10 ile canlı tespiti,
 ardışık kare tabanlı karar mantığı (BEKLE → HAZIR → operatör onayı → ATIŞ) ve ölçüm kaydı.
 İHA ve termal kamera yoktur; ATIŞ komutu donanıma gitmez (yer tutucu fonksiyon).
+
+**Amaç:** orman yangınında mahsur kalan insan ve hayvanları erken tespit ederek arama-kurtarma ve
+yangın müdahale çalışmalarını desteklemek. Sistem yalnızca canlı tespiti yapar ve operatör
+onayıyla bırakma kararı üretir. Askeri veya hedefleme amaçlı kullanım amaçlanmamıştır ve
+desteklenmez.
 
 Rapora yalnızca bu scriptlerle gerçekten ölçülüp `runs/` altına yazılan sayılar girer.
 
@@ -255,3 +260,11 @@ python src/eval.py --test-seti data/acik/test_seti --etiketler data/acik/etiketl
 
 Ölçülen sonuçlar: `docs/sonuclar.md`. v4 için D-Fire negatif adayları: `python src/dfire_negatif.py`
 (Ayrıntı: dosya başındaki açıklama; adaylar elle kontrol edilmeli.)
+
+## Lisans
+
+Kod MIT lisansıyla yayımlanmıştır (`LICENSE`). Veri setleri ve model ağırlıkları bu depoda
+**yoktur**; her veri seti kendi lisansına ve kullanım şartlarına tabidir
+(bkz. [docs/veri_setleri.md](docs/veri_setleri.md)). Özellikle ExDark görüntüleri yeniden
+dağıtılamaz, ForestPersons CC BY-NC-SA 4.0'dır ve askeri/hedefleme kullanımını yasaklar.
+Eğitilmiş ağırlıkları paylaşmadan önce eğitimde kullanılan setlerin lisanslarını kontrol edin.
