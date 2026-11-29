@@ -206,6 +206,9 @@ def main():
     ap.add_argument("--model", help="models/ altındaki ağırlık (varsayılan config.MODEL_DOSYASI)")
     ap.add_argument("--imgsz", type=int, help="model giriş boyutu (varsayılan config.GORUNTU_BOYUTU)")
     ap.add_argument("--kaydet", action="store_true", help="video kaydını aç (config'i ezer)")
+    ap.add_argument("--ham-kaydet", action="store_true",
+                    help="kutusuz ham görüntüyü ham.mp4 olarak kaydet (aynı videoyu sonra başka "
+                         "modellerle --test-mode --video ile çalıştırmak için)")
     ap.add_argument("--gosterme", action="store_true", help="pencere açma (ATIŞ tuşu çalışmaz)")
     ap.add_argument("--max-kare", type=int, default=0, help="bu kadar kareden sonra dur (0=sınırsız)")
     args = ap.parse_args()
@@ -275,6 +278,7 @@ def main():
 
     karar = KararMantigi(olay_yaz)
     yazici = None
+    ham_yazici = None
     kaydet = args.kaydet or config.VIDEO_KAYDET
     goster = not args.gosterme
 
@@ -299,6 +303,13 @@ def main():
             durum = karar.guncelle(kare_no, t, tespitler)
 
             fps_ekran = (len(son_sureler) / sum(son_sureler)) if son_sureler else 0.0
+            if args.ham_kaydet:   # ciz() kareyi değiştirdiği için ham kare önce yazılır
+                if ham_yazici is None:
+                    h, w = kare.shape[:2]
+                    ham_yazici = cv2.VideoWriter(str(kosu / "ham.mp4"),
+                                                 cv2.VideoWriter_fourcc(*"mp4v"),
+                                                 config.KAYIT_FPS, (w, h))
+                ham_yazici.write(kare)
             ciz(kare, tespitler, fps_ekran, durum, karar.ardisik)
 
             if kaydet:
@@ -342,6 +353,8 @@ def main():
         kaynak.release()
         if yazici is not None:
             yazici.release()
+        if ham_yazici is not None:
+            ham_yazici.release()
         if goster:
             cv2.destroyAllWindows()
         log_f.close()

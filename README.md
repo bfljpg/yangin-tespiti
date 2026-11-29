@@ -47,6 +47,10 @@ pip install -r requirements.txt
   Varsayılan eşik 0,25, ardışık kare 5. Cihaz `auto`: CUDA, yoksa DirectML, yoksa CPU.
   Hazır COCO modeliyle çalışmak için: `python src/detect.py --model yolov10n.pt --imgsz 640`.
 
+- **Ham video kaydı:** `--ham-kaydet` kutusuz görüntüyü `runs/<zaman>/ham.mp4` olarak kaydeder
+  (`--kaydet` kutulu kayıttır, modele tekrar verilemez). Aynı videoyu farklı modellerle karşılaştırmak için:
+  `python src/detect.py --test-mode --video runs/<zaman>/ham.mp4 --model yolov10n.pt --imgsz 640 --gosterme`.
+
 Program açılışta hangi arka ucun ve cihazın kullanıldığını yazar
 (`[BİLGİ] Cihaz : CUDA (...)` / `CPU` / `DirectML (GPU)`); bu bilgi
 `runs/<zaman>/ayarlar.json` içine de kaydedilir.
