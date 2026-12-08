@@ -1,0 +1,7 @@
+# NVIDIA GPU (ör. RTX 3050 dizüstü): CUDA'lı PyTorch ile çalışır.
+# kur.ps1 önce CUDA'lı torch'u kurar, sonra bu dosyayı yükler (sıra önemli):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+#   pip install -r requirements-nvidia.txt
+ultralytics>=8.2.0
+opencv-python>=4.8
+numpy

@@ -1,0 +1,4 @@
+# Yalnız CPU (GPU yoksa veya yedek). Yavaştır ama her makinede çalışır.
+ultralytics>=8.2.0
+opencv-python>=4.8
+numpy

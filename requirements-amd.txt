@@ -1,0 +1,7 @@
+# AMD / Intel GPU (ör. Ryzen 5 8645HS içindeki Radeon 760M): ONNX Runtime DirectML.
+# Normal 'onnxruntime' paketini KURMAYIN; directml dosyalarını ezer.
+ultralytics>=8.2.0
+opencv-python>=4.8
+numpy
+onnx
+onnxruntime-directml

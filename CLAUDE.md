@@ -18,3 +18,13 @@ yangın topu bırakma modülü. İHA yok, termal kamera yok. Prototip Logitech C
 
 src/detect.py (canlı tespit + log), src/eval.py (test setinden başarı oranı),
 README.md (nasıl çalıştırılır).
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues (bfljpg/yangin-tespiti), via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.

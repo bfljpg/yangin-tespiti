@@ -100,6 +100,7 @@ def oran(pay, payda):
 def main():
     ap = argparse.ArgumentParser(description="Test setinden başarı oranı")
     ap.add_argument("--cihaz", choices=["auto", "cuda", "cpu", "dml"], default=None)
+    ap.add_argument("--gpu-id", type=int, help="birden çok GPU varsa hangisi (varsayılan config.GPU_ID)")
     ap.add_argument("--test-seti", help="görüntü klasörü (varsayılan config.TEST_SETI_KLASORU)")
     ap.add_argument("--etiketler", help="etiket klasörü (varsayılan config.ETIKET_KLASORU)")
     ap.add_argument("--ad", default="", help="çıktı klasör adına eklenecek kısa isim (örn. acik)")
@@ -115,6 +116,8 @@ def main():
                else [config.GUVEN_ESIGI])
     if args.imgsz:
         config.GORUNTU_BOYUTU = args.imgsz
+    if args.gpu_id is not None:
+        config.GPU_ID = args.gpu_id
     if args.canli:
         config.SINIF_SIKI_ESLESME = False
 

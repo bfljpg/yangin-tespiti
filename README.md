@@ -17,36 +17,55 @@ Rapora yalnızca bu scriptlerle gerçekten ölçülüp `runs/` altına yazılan 
 src/config.py      tüm parametreler (eşik, ardışık kare, kamera, cihaz, hedef sınıflar)
 src/detect.py      canlı tespit + karar + log
 src/eval.py        etiketli test setinden başarı oranı
-src/dedektor.py    model yükleme / cihaz seçimi (iki script de bunu kullanır)
+src/dedektor.py    model yükleme / cihaz seçimi (scriptlerin hepsi bunu kullanır)
+src/kiyas.py       CPU / DirectML / CUDA çıkarım süresi karşılaştırması
+src/dagit.py       başka bilgisayara taşımak için tek zip üretir (dagitim/)
+kur.cmd, calistir.cmd   tek komutla kurulum ve çalıştırma (kur.ps1 arkada)
 models/            yolov10n.pt buraya elle konur (git'e girmez)
 data/test_seti/    test görüntüleri
 data/etiketler/    YOLO formatlı etiketler
 runs/              her koşunun çıktıları (git'e girmez)
 ```
 
-## 1. Kurulum (Windows, PowerShell)
+## 1. Kurulum (Windows)
+
+Tek komut; GPU'yu kendisi algılar (NVIDIA varsa CUDA, yoksa AMD/Intel için DirectML, o da yoksa CPU):
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+.\kur.cmd
 ```
 
-- **NVIDIA GPU:** PyPI'deki torch CPU sürümüdür. CUDA için `requirements.txt` içindeki
-  `--index-url` satırıyla torch'u yeniden kurun. Kontrol:
-  `python -c "import torch; print(torch.cuda.is_available())"`
-- **AMD GPU (opsiyonel):** `pip install onnx onnxruntime-directml`, sonra
-  `config.py` içinde `CIHAZ = "dml"` (veya `--cihaz dml`). İlk çalıştırmada
-  `models/yolov10n.onnx` üretilir. DirectML yoksa program CPU'ya düşer ve bunu yazar.
-  - Normal `onnxruntime` paketini **kurmayın**; onnxruntime-directml'in dosyalarını ezer
-    (`ImportError: cannot import name 'set_default_logger_callback'`). Bozulursa:
-    `pip install --force-reinstall --no-deps onnxruntime-directml`.
-    Bu yüzden `config.py` Ultralytics'in otomatik paket kurmasını kapatır (`YOLO_AUTOINSTALL=False`).
-  - ONNX yolu girişi 640x640 kareye doldurur; PyTorch yolu daha az dolgu kullanır. Bu yüzden
-    iki arka ucun kutu ve güven değerleri birebir aynı çıkmaz (sınırdaki tespitler değişebilir).
-    Rapordaki her sayı için hangi arka ucun kullanıldığını (`ayarlar.json`) belirtin.
-  - Hangi cihazın daha hızlı olduğunu kendi makinenizde ölçün:
-    `python src/detect.py --test-mode --gosterme --max-kare 300 --cihaz cpu` ve `--cihaz dml`.
+Zorlamak veya önce ne yapacağını görmek için: `.\kur.cmd -Cihaz nvidia|amd|cpu`, `.\kur.cmd -DryRun`.
+Kurulum sonunda hangi cihazın seçileceği yazılır; sonradan da bakılabilir:
+
+```powershell
+.\calistir.cmd --cihaz-bilgi
+```
+
+| Makine | `kur.cmd` ne kurar | Çalışma yolu |
+|---|---|---|
+| NVIDIA (ör. RTX 3050 dizüstü) | CUDA'lı PyTorch (cu126) + ultralytics | PyTorch CUDA. CUDA görünmezse NVIDIA sürücüsünü güncelleyin |
+| AMD/Intel (ör. Ryzen 5 8645HS, Radeon 760M) | ultralytics + `onnxruntime-directml` | ONNX Runtime DirectML; `models/*.onnx` hazır gelir |
+| Hiçbiri | CPU torch | CPU |
+
+NVIDIA dizüstülerde iGPU de bulunur; `auto` her zaman NVIDIA'yı seçer. Birden çok GPU varsa ve yanlış
+karta düşerse `--gpu-id 1` verin (veya `config.GPU_ID`). Cihaz başlatılamazsa program durmaz, CPU'ya
+düşer, uyarıyı yazar ve nedeni `ayarlar.json` içinde `yedege_dusme` alanına kaydeder.
+
+Elle kurulum gerekirse: `requirements-nvidia.txt` / `requirements-amd.txt` / `requirements-cpu.txt`
+(NVIDIA'da önce `pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126`).
+
+- Normal `onnxruntime` paketini **kurmayın**; onnxruntime-directml'in dosyalarını ezer
+  (`ImportError: cannot import name 'set_default_logger_callback'`). Bozulursa:
+  `pip install --force-reinstall --no-deps onnxruntime-directml`.
+  Bu yüzden `config.py` Ultralytics'in otomatik paket kurmasını kapatır (`YOLO_AUTOINSTALL=False`).
+- ONNX yolu girişi 640x640 kareye doldurur; PyTorch yolu daha az dolgu kullanır. Bu yüzden
+  iki arka ucun kutu ve güven değerleri birebir aynı çıkmaz (sınırdaki tespitler değişebilir).
+  Rapordaki her sayı için hangi arka ucun kullanıldığını (`ayarlar.json`) belirtin.
+- **Cihaz karşılaştırması (rapor için):** aynı karelerle CPU / DirectML / CUDA süresi, tek komut:
+  `python src/kiyas.py --video yol/video.mp4` (video yoksa `--kamera 1`; sentetik kare yalnız hattı dener).
+  Çıktı `runs/kiyas_<zaman>/ozet.txt` ve `ozet.csv`; yalnız çıkarım süresini ölçer.
+
 - `yolov10n.pt` dosyasını `models/` klasörüne kopyalayın. Scriptler ağırlık indirmez.
 - **Varsayılan model v4** (`models/yolov10s_canli_960_v4.pt`, tek sınıf "canli", 960 giriş; `docs/sonuclar.md`).
   Varsayılan eşik 0,25, ardışık kare 5. Cihaz `auto`: CUDA, yoksa DirectML, yoksa CPU.
@@ -63,8 +82,12 @@ Program açılışta hangi arka ucun ve cihazın kullanıldığını yazar
 ## 2. Kamera indeksini bulma
 
 ```powershell
-python src/detect.py --kamera-listele
+.\calistir.cmd --kamera-listele
 ```
+
+Uzak masaüstünde (RDP) kamera genelde görünmez; kamerayı yerel oturumda deneyin.
+FPS düşük kalıyorsa kamerayı modelsiz, tüm modlarda ölçün: `.\calistir.cmd --kamera-test --kamera 1`
+(`runs/kamera_test_<zaman>.csv`).
 
 Görüntü veren indeksler listelenir (dizüstü bilgisayarda dahili kamera genelde 0,
 C922 genelde 1). Doğru indeksi `config.py` → `KAMERA_INDEKSI` içine yazın ya da
@@ -75,7 +98,7 @@ C922'de 720p/30 FPS için `KAMERA_MJPG = True` kalmalıdır.
 Kamera açılmazsa program nedenini ve ne yapılacağını yazar (başka program kamerayı
 kullanıyor olabilir: Teams, Zoom, Windows Kamera).
 
-## 3. Kamerasız deneme
+## 3. Kamerasız deneme (`python src/detect.py` yerine `.\calistir.cmd` de kullanılabilir)
 
 ```powershell
 python src/detect.py --test-mode                       # sentetik kareler, 300 kare
@@ -260,6 +283,17 @@ python src/eval.py --test-seti data/acik/test_seti --etiketler data/acik/etiketl
 
 Ölçülen sonuçlar: `docs/sonuclar.md`. v4 için D-Fire negatif adayları: `python src/dfire_negatif.py`
 (Ayrıntı: dosya başındaki açıklama; adaylar elle kontrol edilmeli.)
+
+## 9. Başka bilgisayara taşıma
+
+```powershell
+python src/dagit.py
+```
+
+`dagitim/yangin-tespiti_<tarih>.zip` oluşur (kod, v4 model + hazır ONNX, betikler, README; veri ve `runs/`
+yok). Hedefte zip'i açın, `kur.cmd` çalıştırın, sonra `calistir.cmd --cihaz-bilgi` ve
+`calistir.cmd --test-mode --gosterme --max-kare 100` ile hattı doğrulayın. Ağırlıklar ForestPersons
+(CC BY-NC-SA 4.0) dahil setlerle eğitildiği için zip'i herkese açık paylaşmayın.
 
 ## Lisans
 

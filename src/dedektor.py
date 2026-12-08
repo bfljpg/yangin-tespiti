@@ -24,7 +24,7 @@ def _torch_cihazi(istenen):
         print("[UYARI] CUDA istendi ama bulunamadı, CPU kullanılacak.")
         return "cpu"
     if istenen in ("auto", "cuda") and cuda_var:
-        return "cuda:0"
+        return f"cuda:{config.GPU_ID}"
     return "cpu"
 
 
@@ -35,6 +35,63 @@ def _dml_var_mi():
     except ImportError:
         return False
     return "DmlExecutionProvider" in ort.get_available_providers()
+
+
+def mevcut_cihazlar():
+    """Bu makinede çalışabilecek cihazlar: ['cpu', 'dml', 'cuda'] alt kümesi (cpu hep var)."""
+    liste = ["cpu"]
+    if _dml_var_mi():
+        liste.append("dml")
+    try:
+        import torch
+        if torch.cuda.is_available():
+            liste.append("cuda")
+    except ImportError:
+        pass
+    return liste
+
+
+def _ekran_kartlari():
+    """Windows'un bildirdiği ekran kartları (WMI). DirectML sırası bundan farklı olabilir."""
+    import subprocess
+    try:
+        cikti = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }"],
+            capture_output=True, text=True, timeout=20).stdout
+        return [satir.strip() for satir in cikti.splitlines() if satir.strip()]
+    except Exception:
+        return []
+
+
+def cihaz_raporu():
+    """Kamera/model gerektirmeden hangi arka ucun seçileceğini yazar (detect.py --cihaz-bilgi)."""
+    print("== Ekran kartları (Windows) ==")
+    for i, ad in enumerate(_ekran_kartlari()):
+        print(f"  {i}: {ad}")
+    print("  (DirectML sırası bundan farklı olabilir; yanlış karta düşerse --gpu-id 1 deneyin.)")
+    print("== PyTorch ==")
+    try:
+        import torch
+        print(f"  torch {torch.__version__}, CUDA sürümü: {torch.version.cuda}")
+        if torch.cuda.is_available():
+            for i in range(torch.cuda.device_count()):
+                print(f"  CUDA {i}: {torch.cuda.get_device_name(i)}")
+        else:
+            print("  CUDA kullanılamıyor (CPU sürümü kurulu veya NVIDIA sürücüsü yok).")
+    except ImportError:
+        print("  torch kurulu değil.")
+    print("== ONNX Runtime ==")
+    try:
+        import onnxruntime as ort
+        print(f"  onnxruntime {ort.__version__}, sağlayıcılar: {ort.get_available_providers()}")
+    except ImportError:
+        print("  onnxruntime kurulu değil (AMD/Intel GPU için onnxruntime-directml gerekir).")
+    mevcut = mevcut_cihazlar()
+    secilen = "cuda" if "cuda" in mevcut else ("dml" if "dml" in mevcut else "cpu")
+    print("== Sonuç ==")
+    print(f"  Kullanılabilir: {mevcut}")
+    print(f"  CIHAZ='auto' şunu seçer: {secilen}  (GPU_ID={config.GPU_ID})")
 
 
 class Dedektor:
@@ -62,12 +119,19 @@ class Dedektor:
             )
 
         self.arka_uc = None
+        self.dusme_notu = ""             # yedeğe düşüldüyse nedeni (ayarlar.json'a yazılır)
         if istenen == "dml":
             if _dml_var_mi():
-                self._dml_hazirla(pt_yolu)
+                try:
+                    self._dml_hazirla(pt_yolu)
+                except Exception as e:   # sürücü/oturum hatası: ölçüm durmasın, CPU'ya düş
+                    self.dusme_notu = f"DirectML başlatılamadı ({type(e).__name__}: {e}); CPU kullanıldı"
+                    print(f"[UYARI] {self.dusme_notu}")
+                    self.arka_uc = None
+                    istenen = "cpu"
             else:
-                print("[UYARI] DirectML istendi ama onnxruntime-directml bulunamadı; "
-                      "CPU'ya düşülüyor.")
+                self.dusme_notu = "onnxruntime-directml bulunamadı; CPU kullanıldı"
+                print(f"[UYARI] DirectML istendi ama {self.dusme_notu}.")
                 istenen = "cpu"
         if self.arka_uc is None:
             self._torch_hazirla(pt_yolu, istenen)
@@ -101,7 +165,7 @@ class Dedektor:
         self.arka_uc = "ultralytics-pytorch"
         if self.cihaz.startswith("cuda"):
             import torch
-            self.cihaz_aciklama = f"CUDA ({torch.cuda.get_device_name(0)})"
+            self.cihaz_aciklama = f"CUDA ({torch.cuda.get_device_name(config.GPU_ID)})"
         else:
             self.cihaz_aciklama = "CPU"
         if self.yarim:
@@ -134,14 +198,15 @@ class Dedektor:
                 shutil.copy2(pt_yolu.with_name(self.model_dosyasi), pt_yolu)
                 onnx_yolu = pt_yolu.with_suffix(".onnx")
         # .pt dosyası değiştiyse (örn. yeni eğitilmiş ağırlık) eski .onnx kullanılmasın
-        if not onnx_yolu.exists() or onnx_yolu.stat().st_mtime < pt_yolu.stat().st_mtime:
+        if not onnx_yolu.exists() or onnx_yolu.stat().st_mtime < pt_yolu.stat().st_mtime - 5:   # zip/kopya saat farkına 5 sn tolerans
             # Tek seferlik dışa aktarım (onnx paketi gerekir). Ağırlık indirilmez,
             # models/ altındaki .pt dosyasından üretilir.
             print(f"[BİLGİ] {onnx_yolu.name} yok, {pt_yolu.name} dosyasından üretiliyor...")
             from ultralytics import YOLO
             YOLO(str(pt_yolu)).export(format="onnx", imgsz=config.GORUNTU_BOYUTU)
         self.oturum = ort.InferenceSession(
-            str(onnx_yolu), providers=["DmlExecutionProvider", "CPUExecutionProvider"])
+            str(onnx_yolu), providers=[("DmlExecutionProvider", {"device_id": config.GPU_ID}),
+                       "CPUExecutionProvider"])
         self.giris_adi = self.oturum.get_inputs()[0].name
         meta = self.oturum.get_modelmeta().custom_metadata_map
         if "names" in meta:
@@ -151,8 +216,13 @@ class Dedektor:
             self.sinif_adlari = dict(YOLO(str(pt_yolu)).names)
         aktif = self.oturum.get_providers()
         self.arka_uc = "onnxruntime"
-        self.cihaz_aciklama = ("DirectML (GPU)" if aktif and aktif[0] == "DmlExecutionProvider"
-                               else "CPU (DirectML açılamadı)")
+        if aktif and aktif[0] == "DmlExecutionProvider":
+            self.cihaz_aciklama = "DirectML (GPU)"
+        else:
+            self.cihaz_aciklama = "CPU (DirectML açılamadı)"
+            self.dusme_notu = (f"DirectML sağlayıcısı etkinleşmedi (gpu_id={config.GPU_ID}); "
+                               "ONNX Runtime CPU ile çalıştı")
+            print(f"[UYARI] {self.dusme_notu}")
 
     def _letterbox(self, kare):
         """Oranı koruyarak GORUNTU_BOYUTU kareye sığdır, kenarları gri (114) doldur."""
@@ -234,7 +304,8 @@ class Dedektor:
     def bilgi(self):
         """ayarlar.json'a yazılacak özet."""
         b = {"model_dosyasi": self.model_dosyasi, "arka_uc": self.arka_uc,
-             "cihaz": self.cihaz_aciklama,
+             "cihaz": self.cihaz_aciklama, "gpu_id": config.GPU_ID,
+             "yedege_dusme": self.dusme_notu,
              "hedef_siniflar": [self.sinif_adlari[i] for i in self.hedef_idler]}
         try:
             import ultralytics

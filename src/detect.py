@@ -6,6 +6,8 @@ Kullanım (proje kökünden):
     python src/detect.py                         # config'teki kamera
     python src/detect.py --kamera 1              # başka kamera indeksi
     python src/detect.py --kamera-listele        # hangi indekste kamera var?
+    python src/detect.py --kamera-test --kamera 1  # kamerayı modelsiz, tüm modlarda ölç (FPS darboğazı için)
+    python src/detect.py --cihaz-bilgi           # hangi GPU/arka uç kullanılacak? (kamera/model gerekmez)
     python src/detect.py --test-mode --video yol/video.mp4   # video dosyasından
     python src/detect.py --test-mode             # sentetik kareler (kamera gerekmez)
 
@@ -90,6 +92,60 @@ def kameralari_listele(en_fazla=6):
         print("  Hiç kamera bulunamadı.")
     print("C922 hangisiyse config.KAMERA_INDEKSI değerini ona ayarlayın "
           "veya --kamera <indeks> verin.")
+
+
+def kamera_test(indeks, kare_sayisi=40):
+    """
+    Kamerayı modelsiz ölçer: biçim (MJPG/varsayılan) x çözünürlük.
+    Canlı FPS düşükse sorunun kamerada mı (mod, ışık) yoksa modelde mi olduğunu ayırır.
+    Sonuç runs/kamera_test_<zaman>.csv dosyasına da yazılır.
+    """
+    arka_uclar = [("DSHOW", cv2.CAP_DSHOW)]   # bu OpenCV sürümünde MSMF indeksle açılamıyor
+    bicimler = [("MJPG", True), ("varsayilan", False)]
+    cozunurlukler = [(1280, 720), (640, 480)]
+    print(f"Kamera {indeks} modelsiz ölçülüyor (her satır ~{kare_sayisi} kare). "
+          "Ortam ışığı sonucu etkiler; odayı aydınlık tutun.")
+    print(f"{'arka_uc':8s} {'biçim':11s} {'istenen':10s} {'gerçek':10s} {'sürücü_fps':>10s} {'ölçülen_fps':>11s}")
+    satirlar = []
+    for ad, kod in arka_uclar:
+        for bicim, mjpg in bicimler:
+            for w, h in cozunurlukler:
+                cap = cv2.VideoCapture(indeks, kod)
+                if not cap.isOpened():
+                    print(f"{ad:8s} {bicim:11s} {w}x{h:<6d} AÇILAMADI")
+                    satirlar.append([ad, bicim, f"{w}x{h}", "", "", ""])
+                    continue
+                if mjpg:
+                    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+                cap.set(cv2.CAP_PROP_FRAME_WIDTH, w)
+                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, h)
+                cap.set(cv2.CAP_PROP_FPS, 30)
+                for _ in range(5):          # ısınma: ilk kareler yavaş gelir
+                    cap.read()
+                t0 = time.perf_counter()
+                okunan = 0
+                for _ in range(kare_sayisi):
+                    ok, kare = cap.read()
+                    if ok and kare is not None:
+                        okunan += 1
+                sure = time.perf_counter() - t0
+                gw, gh = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+                surucu = cap.get(cv2.CAP_PROP_FPS)
+                fps = okunan / sure if sure > 0 else 0.0
+                cap.release()
+                print(f"{ad:8s} {bicim:11s} {w}x{h:<6d} {gw}x{gh:<6d} {surucu:10.0f} {fps:11.1f}")
+                satirlar.append([ad, bicim, f"{w}x{h}", f"{gw}x{gh}", f"{surucu:.0f}", f"{fps:.1f}"])
+    config.RUNS_KLASORU.mkdir(parents=True, exist_ok=True)
+    yol = config.RUNS_KLASORU / f"kamera_test_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    with open(yol, "w", newline="", encoding="utf-8") as f:
+        w_ = csv.writer(f)
+        w_.writerow(["arka_uc", "bicim", "istenen", "gercek", "surucu_fps", "olculen_fps"])
+        w_.writerows(satirlar)
+    print()
+    print(f"[BİLGİ] Kaydedildi: {yol}")
+    print("Hepsi ~10 FPS ise: ışık düşük olabilir (otomatik pozlama FPS'i düşürür) veya "
+          "Logitech ayarlarında 'düşük ışık düzeltmesi/RightLight' açıktır.")
+    print("Biri ~30 FPS ise: o satırın arka uç/biçim/çözünürlüğünü config.py'ye yazın.")
 
 
 class SentetikKaynak:
@@ -198,6 +254,11 @@ def main():
     ap = argparse.ArgumentParser(description="Canlı tespit ve karar modülü")
     ap.add_argument("--kamera", type=int, default=config.KAMERA_INDEKSI, help="kamera indeksi")
     ap.add_argument("--kamera-listele", action="store_true", help="kameraları tara ve çık")
+    ap.add_argument("--kamera-test", action="store_true",
+                    help="--kamera ile verilen kamerayı modelsiz, tüm modlarda FPS olarak ölç ve çık")
+    ap.add_argument("--cihaz-bilgi", action="store_true",
+                    help="ekran kartı / CUDA / DirectML durumunu yaz ve çık (kamera, model gerekmez)")
+    ap.add_argument("--gpu-id", type=int, help="birden çok GPU varsa hangisi (varsayılan config.GPU_ID)")
     ap.add_argument("--test-mode", action="store_true",
                     help="kamera yerine --video dosyası, o da yoksa sentetik kare kullan")
     ap.add_argument("--video", help="--test-mode ile okunacak video dosyası")
@@ -215,6 +276,15 @@ def main():
     if args.imgsz:
         config.GORUNTU_BOYUTU = args.imgsz   # ayarlar.json'a da bu değer yazılır
 
+    if args.gpu_id is not None:
+        config.GPU_ID = args.gpu_id
+    if args.cihaz_bilgi:
+        from dedektor import cihaz_raporu
+        cihaz_raporu()
+        return 0
+    if args.kamera_test:
+        kamera_test(args.kamera)
+        return 0
     if args.kamera_listele:
         kameralari_listele()
         return 0

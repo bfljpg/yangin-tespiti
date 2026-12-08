@@ -30,6 +30,7 @@ GORUNTU_BOYUTU = 960                 # modelin giriş boyutu (imgsz); eğitimdek
 #        "dml"  -> AMD/Intel GPU için ONNX Runtime DirectML (onnxruntime-directml gerekir);
 #                  kullanılamazsa CPU'ya düşer
 CIHAZ = "auto"
+GPU_ID = 0                           # birden çok GPU varsa hangisi (CUDA ve DirectML için); --gpu-id ile de verilir
 YARIM_HASSASIYET = False             # sadece CUDA'da FP16; varsayılan kapalı (FP32)
 
 # ---------------------------------------------------------------- Hedef sınıflar
