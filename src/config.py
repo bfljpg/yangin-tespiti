@@ -33,6 +33,13 @@ CIHAZ = "auto"
 GPU_ID = 0                           # birden çok GPU varsa hangisi (CUDA ve DirectML için); --gpu-id ile de verilir
 YARIM_HASSASIYET = False             # sadece CUDA'da FP16; varsayılan kapalı (FP32)
 
+# ---------------------------------------------------------------- Ateş modeli
+# Canlı modelinin yanında yalnız ETİKETLEMEK için çalışır; HAZIR/ATIŞ kararına girmez.
+# models/ altında dosya yoksa program yalnız canlı tespitiyle çalışır (--ates-yok ile de kapanır).
+ATES_MODEL_DOSYASI = "yolov10n_ates.pt"
+ATES_GORUNTU_BOYUTU = 640
+ATES_GUVEN_ESIGI = 0.25      # ekranda "ates" kutusu çizme eşiği
+
 # ---------------------------------------------------------------- Hedef sınıflar
 # COCO sınıf adları (yolov10n.pt COCO ile eğitilmiştir). Tek sınıflı modelde ("canli")
 # bu liste yok sayılır; modelin tek sınıfı hedef olur.

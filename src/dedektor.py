@@ -98,11 +98,15 @@ class Dedektor:
     """
     infer(kare) -> (tespitler, cikarim_ms)
     tespit = {"sinif": str, "sinif_id": int, "guven": float, "kutu": (x1, y1, x2, y2)}
-    Sadece config.HEDEF_SINIFLAR içindeki sınıflar döner.
+    Sadece hedef sınıflar döner (varsayılan config.HEDEF_SINIFLAR).
     cikarim_ms: ön işleme + model + son işleme dahil duvar saati süresi.
     """
 
-    def __init__(self, cihaz=None, min_guven=None, model_dosyasi=None):
+    def __init__(self, cihaz=None, min_guven=None, model_dosyasi=None,
+                 imgsz=None, hedefler=None):
+        # imgsz / hedefler verilmezse config değerleri kullanılır (canlı modeli);
+        # ateş modeli kendi boyutunu ve hedef sınıfını verir.
+        self.imgsz = imgsz or config.GORUNTU_BOYUTU
         self.min_guven = config.MIN_LOG_GUVEN if min_guven is None else min_guven
         istenen = (cihaz or config.CIHAZ).lower()
         if istenen == "auto":
@@ -139,17 +143,18 @@ class Dedektor:
         # Hedef sınıf adlarını model sınıf numaralarına çevir
         ad_to_id = {ad: i for i, ad in self.sinif_adlari.items()}
         self.hedef_idler = []
-        if len(self.sinif_adlari) == 1:
+        if hedefler is None and len(self.sinif_adlari) == 1:
             # Tek sınıflı model (örn. 'canli'): o sınıfın kendisi hedeftir
             self.hedef_idler = list(self.sinif_adlari)
         else:
-            for ad in config.HEDEF_SINIFLAR:
+            for ad in (hedefler or config.HEDEF_SINIFLAR):
                 if ad in ad_to_id:
                     self.hedef_idler.append(ad_to_id[ad])
                 else:
                     print(f"[UYARI] Hedef sınıf '{ad}' modelde yok, yok sayılıyor.")
         if not self.hedef_idler:
-            raise ValueError("Hiçbir hedef sınıf modelde bulunamadı (config.HEDEF_SINIFLAR).")
+            raise ValueError(f"Hiçbir hedef sınıf modelde bulunamadı: "
+                             f"{hedefler or config.HEDEF_SINIFLAR}")
 
         print(f"[BİLGİ] Arka uç : {self.arka_uc}")
         print(f"[BİLGİ] Cihaz   : {self.cihaz_aciklama}")
@@ -174,7 +179,7 @@ class Dedektor:
     def _torch_infer(self, kare):
         ek = {"half": True} if self.yarim else {}   # yeni sürümlerde 'half' uyarı basıyor
         sonuc = self.model.predict(
-            kare, imgsz=config.GORUNTU_BOYUTU, conf=self.min_guven,
+            kare, imgsz=self.imgsz, conf=self.min_guven,
             classes=self.hedef_idler, device=self.cihaz, verbose=False, **ek,
         )[0]
         kutular = sonuc.boxes
@@ -192,9 +197,9 @@ class Dedektor:
         if onnx_yolu.exists():
             sekil = ort.InferenceSession(str(onnx_yolu), providers=["CPUExecutionProvider"]
                                          ).get_inputs()[0].shape
-            if isinstance(sekil[-1], int) and sekil[-1] != config.GORUNTU_BOYUTU:
+            if isinstance(sekil[-1], int) and sekil[-1] != self.imgsz:
                 import shutil
-                pt_yolu = pt_yolu.with_name(f"{pt_yolu.stem}_{config.GORUNTU_BOYUTU}.pt")
+                pt_yolu = pt_yolu.with_name(f"{pt_yolu.stem}_{self.imgsz}.pt")
                 shutil.copy2(pt_yolu.with_name(self.model_dosyasi), pt_yolu)
                 onnx_yolu = pt_yolu.with_suffix(".onnx")
         # .pt dosyası değiştiyse (örn. yeni eğitilmiş ağırlık) eski .onnx kullanılmasın
@@ -203,7 +208,7 @@ class Dedektor:
             # models/ altındaki .pt dosyasından üretilir.
             print(f"[BİLGİ] {onnx_yolu.name} yok, {pt_yolu.name} dosyasından üretiliyor...")
             from ultralytics import YOLO
-            YOLO(str(pt_yolu)).export(format="onnx", imgsz=config.GORUNTU_BOYUTU)
+            YOLO(str(pt_yolu)).export(format="onnx", imgsz=self.imgsz)
         self.oturum = ort.InferenceSession(
             str(onnx_yolu), providers=[("DmlExecutionProvider", {"device_id": config.GPU_ID}),
                        "CPUExecutionProvider"])
@@ -225,8 +230,8 @@ class Dedektor:
             print(f"[UYARI] {self.dusme_notu}")
 
     def _letterbox(self, kare):
-        """Oranı koruyarak GORUNTU_BOYUTU kareye sığdır, kenarları gri (114) doldur."""
-        s = config.GORUNTU_BOYUTU
+        """Oranı koruyarak imgsz x imgsz kareye sığdır, kenarları gri (114) doldur."""
+        s = self.imgsz
         h, w = kare.shape[:2]
         r = min(s / h, s / w)
         yeni_w, yeni_h = int(round(w * r)), int(round(h * r))
@@ -303,7 +308,7 @@ class Dedektor:
 
     def bilgi(self):
         """ayarlar.json'a yazılacak özet."""
-        b = {"model_dosyasi": self.model_dosyasi, "arka_uc": self.arka_uc,
+        b = {"model_dosyasi": self.model_dosyasi, "imgsz": self.imgsz, "arka_uc": self.arka_uc,
              "cihaz": self.cihaz_aciklama, "gpu_id": config.GPU_ID,
              "yedege_dusme": self.dusme_notu,
              "hedef_siniflar": [self.sinif_adlari[i] for i in self.hedef_idler]}
