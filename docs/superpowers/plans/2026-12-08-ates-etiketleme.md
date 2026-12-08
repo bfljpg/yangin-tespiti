@@ -31,7 +31,7 @@
 
 ---
 
-### Görev 0: Dal aç, bekleyen değişiklikleri ayır
+### Task 0: Dal aç, bekleyen değişiklikleri ayır
 
 Çalışma ağacında kurulum/DirectML işine ait commit'lenmemiş değişiklikler var
 (`dedektor.py`, `detect.py`, `config.py`, `eval.py`, `README.md`, `kur.*` vb.). Bu plan aynı
@@ -43,7 +43,7 @@ dosyalara dokunuyor.
 
 ---
 
-### Görev 1: Dedektor parametreleri
+### Task 1: Dedektor parametreleri
 
 **Files:**
 - Modify: `src/config.py`, `src/dedektor.py`
@@ -82,7 +82,7 @@ def test_varsayilan_davranis_ayni(self):
 
 ---
 
-### Görev 2: Canlı tespitte ateş etiketi
+### Task 2: Canlı tespitte ateş etiketi
 
 **Files:**
 - Modify: `src/detect.py`
@@ -142,7 +142,7 @@ def test_ates_yok_bayragi(self):
 
 ---
 
-### Görev 3: Ölçüm hattı ve dağıtım
+### Task 3: Ölçüm hattı ve dağıtım
 
 **Files:**
 - Create: `src/ates_veri.py`
@@ -182,7 +182,7 @@ self.assertEqual((hedef / "etiketler" / "classes.txt").read_text().split(), ["du
 
 ---
 
-### Görev 4: Colab eğitim betiği
+### Task 4: Colab eğitim betiği
 
 **Files:**
 - Create: `src/egit_ates.py`, `notebooks/egitim_ates_colab.ipynb`
@@ -215,7 +215,7 @@ self.assertIn("1: ates", yaml.read_text())
 
 ---
 
-### Görev 5: Eğitim (kullanıcı çalıştırır)
+### Task 5: Eğitim (kullanıcı çalıştırır)
 
 - [ ] Drive'da **Sürücüm** köküne yükle: `data/ham/dfire/D-Fire.zip` (3 GB),
       `models/yolov10n.pt`, `src/egit_ates.py`.
@@ -224,7 +224,7 @@ self.assertIn("1: ates", yaml.read_text())
 
 ---
 
-### Görev 6: Ölçüm
+### Task 6: Ölçüm
 
 **Files:** Modify: `docs/sonuclar.md`
 
