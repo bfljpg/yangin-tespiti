@@ -43,7 +43,9 @@ class SahteDedektor:
     """Model yüklemeden detect.main() döngüsünü denemek için. Ateş örneği hep tek 'ates'
     kutusu döner, canlı örneği hiçbir şey görmez."""
     ates_ornegi = None
+    canli_ornegi = None
     ates_hatasi = None
+    cikarim_hatasi = None
 
     def __init__(self, cihaz=None, min_guven=None, model_dosyasi=None, imgsz=None, hedefler=None):
         self.ates = hedefler == ["ates"]
@@ -53,11 +55,15 @@ class SahteDedektor:
             if SahteDedektor.ates_hatasi:
                 raise SahteDedektor.ates_hatasi
             SahteDedektor.ates_ornegi = self
+        else:
+            SahteDedektor.canli_ornegi = self
 
     def infer(self, kare):
+        self.kare = kare.copy()
         if not self.ates:
             return [], 1.0
-        self.kare = kare.copy()
+        if SahteDedektor.cikarim_hatasi:
+            raise SahteDedektor.cikarim_hatasi
         return [{"sinif": "ates", "sinif_id": 1, "guven": 0.9, "kutu": (500, 300, 600, 400)}], 2.0
 
     def isinma(self):
@@ -68,9 +74,10 @@ class SahteDedektor:
 
 
 class CanliTespitteAtes(unittest.TestCase):
-    def kos(self, model_var=True, hata=None, ek=()):
+    def kos(self, model_var=True, hata=None, ek=(), cikarim_hatasi=None):
         """detect.main()'i sentetik karelerle çalıştırır; (log satırları, olay satırları) döner."""
         SahteDedektor.ates_ornegi, SahteDedektor.ates_hatasi = None, hata
+        SahteDedektor.cikarim_hatasi = cikarim_hatasi
         with tempfile.TemporaryDirectory() as gecici:
             gecici = Path(gecici)
             if model_var:
@@ -96,7 +103,8 @@ class CanliTespitteAtes(unittest.TestCase):
 
     def test_ates_modeli_temiz_kare_gorur(self):
         self.kos()
-        self.assertTrue(SahteDedektor.ates_ornegi.kare[:75, :430].any())   # bilgi paneli çizilmemiş
+        # Canlı modeli çizimden önce çalışır; ateş modeli de piksel piksel aynı kareyi görmeli
+        self.assertTrue((SahteDedektor.ates_ornegi.kare == SahteDedektor.canli_ornegi.kare).all())
 
     def test_model_dosyasi_yoksa_canli_calisir(self):
         log, _ = self.kos(model_var=False)
@@ -106,6 +114,11 @@ class CanliTespitteAtes(unittest.TestCase):
     def test_yanlis_model_programi_durdurmaz(self):
         log, _ = self.kos(hata=ValueError("sınıf yok"))
         self.assertEqual(len(log), 8)
+
+    def test_cikarim_hatasi_canli_tespiti_durdurmaz(self):
+        log, _ = self.kos(cikarim_hatasi=RuntimeError("DirectML hatası"))
+        self.assertEqual(len(log), 8)
+        self.assertEqual({s["ates_cikarim_ms"] for s in log}, {""})
 
     def test_ates_yok_bayragi(self):
         self.kos(ek=["--ates-yok"])

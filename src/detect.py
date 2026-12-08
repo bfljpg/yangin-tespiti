@@ -405,8 +405,13 @@ def main():
             tespitler, cikarim_ms = dedektor.infer(kare)
             ates, ates_ms = [], None
             if ates_dedektoru:   # ciz()'den önce: model temiz kareyi görmeli
-                ates, ates_ms = ates_dedektoru.infer(kare)
-                tum_ates.append(ates_ms)
+                try:
+                    ates, ates_ms = ates_dedektoru.infer(kare)
+                    tum_ates.append(ates_ms)
+                except Exception as e:   # ateş yalnız etiket: canlı tespiti sürmeli
+                    print(f"[UYARI] Ateş çıkarımı hata verdi ({type(e).__name__}: {e}); "
+                          "bu koşuda ateş etiketi kapatıldı.")
+                    ates_dedektoru = None
             durum = karar.guncelle(kare_no, t, tespitler)   # ateş karara girmez
 
             fps_ekran = (len(son_sureler) / sum(son_sureler)) if son_sureler else 0.0

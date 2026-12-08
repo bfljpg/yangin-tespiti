@@ -127,7 +127,7 @@ Ekranda kutular, sınıf, güven, FPS ve durum (BEKLE / HAZIR / ATIS) görünür
 
 | Dosya | İçerik |
 |---|---|
-| `log.csv` | `kare_no, zaman_s, sinif, guven, cikarim_ms, toplam_kare_ms, fps, durum` — her karede her hedef tespiti bir satır; tespit yoksa sınıf/güven boş tek satır |
+| `log.csv` | `kare_no, zaman_s, sinif, guven, cikarim_ms, toplam_kare_ms, fps, durum, ates_cikarim_ms` — her karede her tespit bir satır; tespit yoksa sınıf/güven boş tek satır. `sinif=ates` satırları **canlı değildir** (bölüm 10); canlı sayarken hariç tutun |
 | `events.csv` | `HEDEF_GORULDU`, `HAZIR`, `ATIS`, `ATIS_REDDEDILDI`, `HAZIR_IPTAL`, `HEDEF_KAYBOLDU`; `seriden_gecen_s` sütunu olayın, hedefin ilk görüldüğü andan (ardışık serinin başı) itibaren süresidir |
 | `ayarlar.json` | koşudaki tüm parametreler, cihaz, sürümler |
 | `ozet.txt` | kare sayısı, ortalama FPS, çıkarım ve kare sürelerinin ortalama/medyanı |
