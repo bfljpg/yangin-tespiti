@@ -13,8 +13,12 @@ Kullanım (proje kökünden):
 
 Tuşlar: 'a' = ATIŞ onayı (sadece HAZIR iken), 'q' / ESC = çıkış.
 
+models/ altında ateş modeli (config.ATES_MODEL_DOSYASI) varsa alev kırmızı 'ates' kutusuyla
+etiketlenir; ateş HAZIR/ATIŞ kararına girmez. Kapatmak için --ates-yok.
+
 Her koşuda runs/<zaman_damgasi>/ altına yazılır:
-    log.csv     : her karede her hedef tespiti için bir satır (tespit yoksa sınıf boş)
+    log.csv     : her karede her tespit (hedef ve ateş) için bir satır; tespit yoksa sınıf boş.
+                  cikarim_ms canlı modelinin, ates_cikarim_ms ateş modelinin süresidir
     events.csv  : HEDEF_GORULDU, HAZIR, ATIS, ATIS_REDDEDILDI, HAZIR_IPTAL, HEDEF_KAYBOLDU
     ayarlar.json: koşunun tüm ayarları ve cihaz bilgisi
     ozet.txt    : koşu sonu ortalama süreler (sadece ölçülen değerler)
@@ -173,6 +177,24 @@ class SentetikKaynak:
         pass
 
 
+# ===================================================================== Ateş modeli
+def ates_dedektoru_ac(cihaz):
+    """Ateş modelini açar. Dosya yoksa veya yüklenemezse uyarıp None döner:
+    ateş yalnız etiket olduğu için canlı tespiti onsuz da çalışmalıdır."""
+    yol = config.MODEL_KLASORU / config.ATES_MODEL_DOSYASI
+    if not yol.exists():
+        print(f"[UYARI] Ateş modeli yok ({yol}); yalnız canlı tespiti yapılacak.")
+        return None
+    try:
+        ates = Dedektor(cihaz=cihaz, model_dosyasi=config.ATES_MODEL_DOSYASI,
+                        imgsz=config.ATES_GORUNTU_BOYUTU, hedefler=["ates"])
+        ates.isinma()
+    except Exception as e:   # bozuk/yanlış dosya demoyu durdurmasın
+        print(f"[UYARI] Ateş modeli açılamadı ({type(e).__name__}: {e}); yalnız canlı tespiti yapılacak.")
+        return None
+    return ates
+
+
 # ===================================================================== Karar
 class KararMantigi:
     """
@@ -229,7 +251,15 @@ class KararMantigi:
 
 
 # ===================================================================== Çizim
-def ciz(kare, tespitler, fps, durum, ardisik):
+def ciz(kare, tespitler, fps, durum, ardisik, ates=()):
+    for d in ates:
+        if d["guven"] < config.ATES_GUVEN_ESIGI:
+            continue
+        x1, y1, x2, y2 = map(int, d["kutu"])
+        cv2.rectangle(kare, (x1, y1), (x2, y2), (0, 0, 255), 2)
+        # OpenCV yazı tipi 's' çengelini çizemez; bu yüzden "ates"
+        cv2.putText(kare, f"ates {d['guven']:.2f}", (x1, max(20, y1 - 8)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
     for d in tespitler:
         x1, y1, x2, y2 = map(int, d["kutu"])
         renk = (0, 255, 0) if d["guven"] >= config.GUVEN_ESIGI else (0, 160, 255)
@@ -266,6 +296,7 @@ def main():
                     help="config.CIHAZ değerini geçersiz kılar")
     ap.add_argument("--model", help="models/ altındaki ağırlık (varsayılan config.MODEL_DOSYASI)")
     ap.add_argument("--imgsz", type=int, help="model giriş boyutu (varsayılan config.GORUNTU_BOYUTU)")
+    ap.add_argument("--ates-yok", action="store_true", help="ateş modelini yükleme")
     ap.add_argument("--kaydet", action="store_true", help="video kaydını aç (config'i ezer)")
     ap.add_argument("--ham-kaydet", action="store_true",
                     help="kutusuz ham görüntüyü ham.mp4 olarak kaydet (aynı videoyu sonra başka "
@@ -315,6 +346,7 @@ def main():
         kaynak.release()
         return 1
     dedektor.isinma()
+    ates_dedektoru = None if args.ates_yok else ates_dedektoru_ac(args.cihaz)
 
     # --- Koşu klasörü ve dosyalar
     zaman = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -323,6 +355,7 @@ def main():
     ayarlar = {k: (str(v) if hasattr(v, "anchor") else v)
                for k, v in vars(config).items() if k.isupper()}
     ayarlar.update(kaynak=kaynak_adi, baslangic=zaman, model=dedektor.bilgi(),
+                   ates_model=ates_dedektoru.bilgi() if ates_dedektoru else None,
                    python=sys.version.split()[0], opencv=cv2.__version__)
     (kosu / "ayarlar.json").write_text(json.dumps(ayarlar, indent=2, ensure_ascii=False),
                                        encoding="utf-8")
@@ -330,7 +363,7 @@ def main():
     log_f = open(kosu / "log.csv", "w", newline="", encoding="utf-8")
     log = csv.writer(log_f)
     log.writerow(["kare_no", "zaman_s", "sinif", "guven", "cikarim_ms",
-                  "toplam_kare_ms", "fps", "durum"])
+                  "toplam_kare_ms", "fps", "durum", "ates_cikarim_ms"])
     olay_f = open(kosu / "events.csv", "w", newline="", encoding="utf-8")
     olay_csv = csv.writer(olay_f)
     olay_csv.writerow(["olay", "kare_no", "zaman_s", "sinif", "guven",
@@ -357,7 +390,7 @@ def main():
           f"'{config.ATIS_TUSU}'=ATIŞ, '{config.CIKIS_TUSU}'=çıkış")
 
     son_sureler = deque(maxlen=config.FPS_PENCERE)
-    tum_cikarim, tum_toplam = [], []
+    tum_cikarim, tum_toplam, tum_ates = [], [], []
     kare_no = 0
     t_bas = time.perf_counter()
     try:
@@ -370,7 +403,11 @@ def main():
             t = t_kare - t_bas
 
             tespitler, cikarim_ms = dedektor.infer(kare)
-            durum = karar.guncelle(kare_no, t, tespitler)
+            ates, ates_ms = [], None
+            if ates_dedektoru:   # ciz()'den önce: model temiz kareyi görmeli
+                ates, ates_ms = ates_dedektoru.infer(kare)
+                tum_ates.append(ates_ms)
+            durum = karar.guncelle(kare_no, t, tespitler)   # ateş karara girmez
 
             fps_ekran = (len(son_sureler) / sum(son_sureler)) if son_sureler else 0.0
             if args.ham_kaydet:   # ciz() kareyi değiştirdiği için ham kare önce yazılır
@@ -380,7 +417,7 @@ def main():
                                                  cv2.VideoWriter_fourcc(*"mp4v"),
                                                  config.KAYIT_FPS, (w, h))
                 ham_yazici.write(kare)
-            ciz(kare, tespitler, fps_ekran, durum, karar.ardisik)
+            ciz(kare, tespitler, fps_ekran, durum, karar.ardisik, ates)
 
             if kaydet:
                 if yazici is None:
@@ -403,8 +440,9 @@ def main():
             tum_toplam.append(toplam_ms)
 
             ortak = [f"{cikarim_ms:.2f}", f"{toplam_ms:.2f}", f"{fps:.2f}", durum]
-            if tespitler:
-                for d in tespitler:
+            ortak.append("" if ates_ms is None else f"{ates_ms:.2f}")
+            if tespitler or ates:
+                for d in tespitler + ates:
                     log.writerow([kare_no, f"{t:.3f}", d["sinif"], f"{d['guven']:.4f}"] + ortak)
             else:
                 log.writerow([kare_no, f"{t:.3f}", "", ""] + ortak)
@@ -444,6 +482,9 @@ def main():
             f"Kare ms ort/medyan     : {statistics.mean(tum_toplam):.2f} / "
             f"{statistics.median(tum_toplam):.2f}",
         ]
+        if tum_ates:
+            satirlar.append(f"Ateş çıkarım ms ort/medyan : {statistics.mean(tum_ates):.2f} / "
+                            f"{statistics.median(tum_ates):.2f}")
         ozet = "\n".join(satirlar)
         (kosu / "ozet.txt").write_text(ozet + "\n", encoding="utf-8")
         print("\n" + ozet)
