@@ -187,5 +187,22 @@ class AtesOlcumu(unittest.TestCase):
         self.assertEqual(SabitAtesDedektoru.kurulum["imgsz"], config.ATES_GORUNTU_BOYUTU)
 
 
+class EgitimListeleri(unittest.TestCase):
+    def test_train_val_ayrik_ve_sinif_adlari_dogru(self):
+        from egit_ates import listeleri_yaz
+        with tempfile.TemporaryDirectory() as gecici:
+            kok = Path(gecici)
+            (kok / "train" / "images").mkdir(parents=True)
+            for i in range(20):
+                (kok / "train" / "images" / f"{i}.jpg").write_bytes(b"")
+            yaml = listeleri_yaz(kok)
+            tr = (kok / "train.txt").read_text().split()
+            va = (kok / "val.txt").read_text().split()
+            self.assertEqual((len(tr), len(va)), (18, 2))
+            self.assertFalse(set(tr) & set(va))
+            self.assertIn("0: duman", yaml.read_text())
+            self.assertIn("1: ates", yaml.read_text())
+
+
 if __name__ == "__main__":
     unittest.main()
