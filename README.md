@@ -295,6 +295,25 @@ yok). Hedefte zip'i açın, `kur.cmd` çalıştırın, sonra `calistir.cmd --cih
 `calistir.cmd --test-mode --gosterme --max-kare 100` ile hattı doğrulayın. Ağırlıklar ForestPersons
 (CC BY-NC-SA 4.0) dahil setlerle eğitildiği için zip'i herkese açık paylaşmayın.
 
+## 10. Ateş etiketleme
+
+`models/yolov10n_ates.pt` varsa `detect.py` alevi kırmızı `ates` kutusuyla etiketler. Bu yalnız
+etikettir: **HAZIR/ATIŞ kararı yine sadece canlı tespitine bakar**. Dosya yoksa uyarı yazılır ve
+program eskisi gibi çalışır; `--ates-yok` ile de kapatılır. Eşik `config.ATES_GUVEN_ESIGI`.
+`log.csv` içinde ateş tespitleri `sinif=ates` satırıdır; `ates_cikarim_ms` ateş modelinin süresidir.
+
+Test seti (yalnız D-Fire'ın test bölümü) ve ölçüm:
+
+```powershell
+python src/ates_veri.py
+```
+
+```powershell
+python src/eval.py --hedef ates --test-seti data/ates/test_seti --etiketler data/ates/etiketler --esikler 0.10,0.25,0.50 --ad ates
+```
+
+Ateş ölçümünde "boş görüntü" = ateş kutusu olmayan görüntü (yalnız dumanlı olanlar dahil).
+
 ## Lisans
 
 Kod MIT lisansıyla yayımlanmıştır (`LICENSE`). Veri setleri ve model ağırlıkları bu depoda

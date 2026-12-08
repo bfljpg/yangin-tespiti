@@ -5,6 +5,8 @@ Etiketli test setinden başarı oranı hesaplama.
 Kullanım (proje kökünden):
     python src/eval.py
     python src/eval.py --cihaz cpu
+    python src/eval.py --hedef ates --test-seti data/ates/test_seti --etiketler data/ates/etiketler
+        # ateş modeli (test seti: python src/ates_veri.py); sütun "gercek_ates" olur
 
 Girdi:
     data/test_seti/<kosul>_<no>.jpg     örn. 2m_gunisigi_001.jpg
@@ -111,7 +113,15 @@ def main():
     ap.add_argument("--canli", action="store_true",
                     help="tüm hedef sınıfları tek 'canli' sınıfı say (tek sınıflı modeller ve "
                          "7 sınıflı modelle adil karşılaştırma için)")
+    ap.add_argument("--hedef", choices=["ates"],
+                    help="ateş modelini ölç: model ve giriş boyutu config.ATES_* değerlerinden "
+                         "gelir (--model/--imgsz ezer), yalnız ates kutuları sayılır")
     args = ap.parse_args()
+    if args.hedef and args.canli:
+        ap.error("--hedef ile --canli birlikte kullanılamaz")
+    if args.hedef:
+        args.model = args.model or config.ATES_MODEL_DOSYASI
+        args.imgsz = args.imgsz or config.ATES_GORUNTU_BOYUTU
     esikler = ([float(x) for x in args.esikler.split(",")] if args.esikler
                else [config.GUVEN_ESIGI])
     if args.imgsz:
@@ -151,13 +161,15 @@ def main():
     from dedektor import Dedektor
     try:
         dedektor = Dedektor(cihaz=args.cihaz, model_dosyasi=args.model,
-                            min_guven=min(esikler))
+                            min_guven=min(esikler), imgsz=config.GORUNTU_BOYUTU,
+                            hedefler=[args.hedef] if args.hedef else None)
     except (FileNotFoundError, ValueError) as e:
         print(f"[HATA] {e}")
         return 1
     dedektor.isinma()
     adlar = etiket_sinif_adlari()
-    hedefler = set(config.HEDEF_SINIFLAR)
+    hedefler = {args.hedef} if args.hedef else set(config.HEDEF_SINIFLAR)
+    gercek_sutunu = f"gercek_{args.hedef or 'canli'}"
 
     zaman = datetime.now().strftime("%Y%m%d_%H%M%S")
     kosu = config.RUNS_KLASORU / (f"eval_{zaman}_{args.ad}" if args.ad else f"eval_{zaman}")
@@ -214,7 +226,7 @@ def main():
                 "esik": esik,
                 "kosul": ad,
                 "goruntu": len(grup),
-                "gercek_canli": g,
+                gercek_sutunu: g,
                 "dogru_tespit": tp,
                 "dogru_tespit_orani": oran(tp, g),      # TP / gerçek canlı (recall)
                 "kesinlik": oran(tp, tp + fp),          # TP / tüm tahminler
@@ -232,7 +244,8 @@ def main():
         yaz.writerows(ozet)
 
     # Düz metin tablo (eşik başına bir blok)
-    bilgi = (f"Cihaz: {dedektor.cihaz_aciklama} ({dedektor.arka_uc}) | "
+    bilgi = ((f"hedef: {args.hedef} | " if args.hedef else "") +
+             f"Cihaz: {dedektor.cihaz_aciklama} ({dedektor.arka_uc}) | "
              f"giriş boyutu {config.GORUNTU_BOYUTU} | eşikler {esikler} | "
              f"IoU eşiği {config.IOU_ESIGI} | canlı modu {args.canli} | "
              f"sınıf sıkı eşleşme {config.SINIF_SIKI_ESLESME} | "
@@ -252,7 +265,7 @@ def main():
                for k, v in vars(config).items() if k.isupper()}
     ayarlar.update(model=dedektor.bilgi(), baslangic=zaman, python=sys.version.split()[0],
                    etiket_sinif_adlari=adlar, esikler=esikler, canli_modu=args.canli,
-                   imgsz=config.GORUNTU_BOYUTU)
+                   imgsz=config.GORUNTU_BOYUTU, hedef=args.hedef)
     (kosu / "ayarlar.json").write_text(json.dumps(ayarlar, indent=2, ensure_ascii=False),
                                        encoding="utf-8")
 

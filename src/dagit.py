@@ -27,6 +27,9 @@ KOK_DOSYALARI = ["kur.ps1", "kur.cmd", "calistir.cmd", "requirements-nvidia.txt"
                  "requirements-amd.txt", "requirements-cpu.txt", "README.md", "LICENSE"]
 MODELLER = ["yolov10s_canli_960_v4.pt", "yolov10s_canli_960_v4.onnx",
             "yolov10n.pt", "yolov10n.onnx"]
+# Varsa pakete girer (ateş modeli eğitilmeden de paket üretilebilsin)
+OPSIYONEL_MODELLER = [config.ATES_MODEL_DOSYASI,
+                      config.ATES_MODEL_DOSYASI.replace(".pt", ".onnx")]
 DOKUMAN = ["docs/sonuclar.md", "docs/veri_setleri.md"]
 
 NOT = """Bu paket TÜBİTAK 2209-A yer prototipidir.
@@ -59,6 +62,8 @@ def main():
     if eksik:
         print("[HATA] Pakete girecek dosyalar eksik:\n  " + "\n  ".join(eksik))
         return 1
+    girdiler += [(config.MODEL_KLASORU / ad, f"models/{ad}") for ad in OPSIYONEL_MODELLER
+                 if (config.MODEL_KLASORU / ad).exists()]
 
     cikti = KOK / "dagitim"
     cikti.mkdir(exist_ok=True)

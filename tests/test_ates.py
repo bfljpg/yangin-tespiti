@@ -11,6 +11,7 @@ import io
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -109,6 +110,81 @@ class CanliTespitteAtes(unittest.TestCase):
     def test_ates_yok_bayragi(self):
         self.kos(ek=["--ates-yok"])
         self.assertIsNone(SahteDedektor.ates_ornegi)
+
+
+class AtesTestSeti(unittest.TestCase):
+    def test_yalniz_test_bolumu_kosul_adlariyla_yazilir(self):
+        from ates_veri import test_hazirla
+        with tempfile.TemporaryDirectory() as gecici:
+            zip_yolu, hedef = Path(gecici) / "d.zip", Path(gecici) / "ates"
+            with zipfile.ZipFile(zip_yolu, "w") as z:
+                z.writestr("test/images/a.jpg", b"a")
+                z.writestr("test/labels/a.txt", "")
+                z.writestr("test/images/b.jpg", b"b")
+                z.writestr("test/labels/b.txt", "1 0.5 0.5 0.2 0.2\n")
+                z.writestr("train/images/c.jpg", b"c")
+            self.assertEqual(test_hazirla(zip_yolu, hedef), 2)
+            goruntuler = sorted((hedef / "test_seti").iterdir())
+            self.assertEqual([p.name.rsplit("_", 1)[0] for p in goruntuler],
+                             ["dfire_ates", "dfire_yok"])
+            etiketler = hedef / "etiketler"
+            self.assertEqual((etiketler / "classes.txt").read_text().split(), ["duman", "ates"])
+            for g in goruntuler:      # her görüntünün etiketi aynı adla
+                self.assertTrue((etiketler / f"{g.stem}.txt").exists())
+
+
+class SabitAtesDedektoru:
+    """Her görüntüde ortada tek 'ates' kutusu döner (eval.py'yi modelsiz denemek için)."""
+    kurulum = None
+
+    def __init__(self, **kw):
+        SabitAtesDedektoru.kurulum = kw
+        self.cihaz_aciklama, self.arka_uc = "CPU", "sahte"
+
+    def infer(self, kare):
+        return [{"sinif": "ates", "sinif_id": 1, "guven": 0.9, "kutu": (40, 40, 60, 60)}], 1.0
+
+    def isinma(self):
+        pass
+
+    def bilgi(self):
+        return {}
+
+
+class AtesOlcumu(unittest.TestCase):
+    def test_hedef_ates_dumani_saymaz_ve_ates_modelini_kullanir(self):
+        import cv2
+        import numpy as np
+        import dedektor
+        import eval as olcum
+        with tempfile.TemporaryDirectory() as gecici:
+            kok = Path(gecici)
+            resimler, etiketler = kok / "resim", kok / "etiket"
+            resimler.mkdir(), etiketler.mkdir()
+            (etiketler / "classes.txt").write_text("duman\nates\n")
+            jpg = cv2.imencode(".jpg", np.zeros((100, 100, 3), dtype=np.uint8))[1].tobytes()
+            for ad, satirlar in (("dfire_duman-ates_0", "0 0.2 0.2 0.1 0.1\n1 0.5 0.5 0.2 0.2\n"),
+                                 ("dfire_duman_1", "0 0.5 0.5 0.2 0.2\n")):
+                (resimler / f"{ad}.jpg").write_bytes(jpg)
+                (etiketler / f"{ad}.txt").write_text(satirlar)
+            argv = ["eval.py", "--hedef", "ates", "--test-seti", str(resimler),
+                    "--etiketler", str(etiketler)]
+            degisen = {a: getattr(config, a) for a in ("TEST_SETI_KLASORU", "ETIKET_KLASORU",
+                                                       "GORUNTU_BOYUTU", "SINIF_SIKI_ESLESME")}
+            degisen["RUNS_KLASORU"] = kok / "runs"
+            with mock.patch.multiple(config, **degisen), mock.patch.object(sys, "argv", argv):
+                with mock.patch.object(dedektor, "Dedektor", SabitAtesDedektoru):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(olcum.main(), 0)
+            kosu = next((kok / "runs").iterdir())
+            with open(kosu / "ozet.csv", encoding="utf-8") as f:
+                toplam = [s for s in csv.DictReader(f) if s["kosul"] == "TOPLAM"][0]
+        self.assertEqual(toplam["gercek_ates"], "1")            # duman kutuları sayılmaz
+        self.assertEqual(toplam["dogru_tespit"], "1")
+        self.assertEqual(toplam["alarmli_bos_goruntu"], "1")    # yalnız dumanlı görüntüde ateş alarmı
+        self.assertEqual(SabitAtesDedektoru.kurulum["model_dosyasi"], config.ATES_MODEL_DOSYASI)
+        self.assertEqual(SabitAtesDedektoru.kurulum["hedefler"], ["ates"])
+        self.assertEqual(SabitAtesDedektoru.kurulum["imgsz"], config.ATES_GORUNTU_BOYUTU)
 
 
 if __name__ == "__main__":
